@@ -1,0 +1,33 @@
+name: Cloudless Bots
+version: "0.6.0"
+slug: cloudless_bots_app
+description: Keep a Dreame robot on your local network and control it from Home Assistant
+arch:
+  - aarch64
+  - amd64
+homeassistant: "2026.12.0"
+init: false
+host_network: true
+ingress: true
+ingress_port: 0
+panel_icon: mdi:robot-vacuum
+panel_title: Cloudless Bots
+panel_admin: true
+startup: services
+boot: auto
+watchdog: tcp://[HOST]:19973
+homeassistant_api: true
+hassio_api: true
+hassio_role: manager
+map:
+  - type: homeassistant_config
+    read_only: false
+  - type: data
+options:
+  advertise_host: ""
+  dns_enabled: true
+  upstream_dns: ""
+schema:
+  advertise_host: str?
+  dns_enabled: bool
+  upstream_dns: str?

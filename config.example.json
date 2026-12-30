@@ -1,0 +1,19 @@
+{
+  "advertise_host": "192.168.1.50",
+  "bind": "0.0.0.0",
+  "mqtt_port": 19973,
+  "api_host": "127.0.0.1",
+  "api_port": 8787,
+  "dns_enabled": true,
+  "dns_port": 53,
+  "upstream_dns": "192.168.1.1",
+  "certfile": "certs/server_chain.pem",
+  "keyfile": "certs/server.key",
+  "refresh_seconds": 30,
+  "upload_host": "0.0.0.0",
+  "upload_port": 19980,
+  "data_dir": "data",
+  "setup_enabled": true,
+  "setup_host": "127.0.0.1",
+  "setup_port": 8788
+}

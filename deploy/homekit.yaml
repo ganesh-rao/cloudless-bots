@@ -1,0 +1,12 @@
+# Add this to Home Assistant configuration.yaml, then restart HA.
+# Pair Apple Home with the HomeKit Bridge notification / QR code.
+# Include only the vacuum so Apple Home stays simple for day-to-day cleaning.
+
+homekit:
+  - name: Home Assistant Bridge
+    filter:
+      include_entities:
+        - vacuum.dreame
+    entity_config:
+      vacuum.dreame:
+        name: Vacuum

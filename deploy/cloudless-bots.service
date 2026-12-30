@@ -1,0 +1,17 @@
+[Unit]
+Description=Cloudless Bots for Home Assistant
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/cloudless-bots
+ExecStart=/usr/bin/python3 -m cloudless_bots
+Restart=always
+RestartSec=3
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ReadWritePaths=/opt/cloudless-bots/data
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+configuration:
+  advertise_host:
+    name: Home Assistant IP
+    description: Leave empty to detect the address automatically.
+  dns_enabled:
+    name: Built-in DNS
+    description: Turn this off if AdGuard Home or Pi-hole already provides DNS.
+  upstream_dns:
+    name: Upstream DNS
+    description: Used for names other than Dreame. Leave empty to detect automatically.

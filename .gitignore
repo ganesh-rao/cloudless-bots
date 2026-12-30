@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+config.json
+.pytest_cache/
+data/
+ha-dev/
+private/
+private/**
+*.log
+.DS_Store

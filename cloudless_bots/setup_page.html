@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cloudless Bots setup</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #eef3f8;
+      --card: #ffffff;
+      --text: #1c2430;
+      --muted: #5b6775;
+      --line: #d7dee6;
+      --ok: #1f7a3a;
+      --ok-bg: #e7f6ec;
+      --wait: #9a5b00;
+      --wait-bg: #fff4e0;
+      --accent: #0b6bcb;
+      --accent-text: #ffffff;
+      --shadow: 0 10px 30px rgba(28, 36, 48, 0.08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #10161d;
+        --card: #1b232c;
+        --text: #edf2f7;
+        --muted: #a8b3c0;
+        --line: #31404e;
+        --ok: #6dcb86;
+        --ok-bg: #173323;
+        --wait: #e0b15a;
+        --wait-bg: #3a2d16;
+        --accent: #6cb2ff;
+        --accent-text: #102033;
+        --shadow: none;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    main {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 28px 16px 48px;
+    }
+    header { margin-bottom: 18px; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .mark {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: var(--accent);
+      color: var(--accent-text);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+    }
+    h1 { margin: 0; font-size: 1.7rem; }
+    .lede, .muted { color: var(--muted); }
+    .lede { margin: 8px 0 0; line-height: 1.5; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px;
+      margin-top: 16px;
+      box-shadow: var(--shadow);
+    }
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+    .pill {
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: var(--wait-bg);
+      color: var(--wait);
+    }
+    .pill.ready {
+      background: var(--ok-bg);
+      color: var(--ok);
+    }
+    .host-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .host {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 1.15rem;
+    }
+    .next {
+      font-size: 1.08rem;
+      font-weight: 650;
+      margin: 14px 0 0;
+      line-height: 1.45;
+    }
+    .robot {
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .step {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px;
+      min-height: 72px;
+    }
+    .step strong { display: block; margin-bottom: 4px; }
+    .step span { color: var(--muted); font-size: 0.85rem; }
+    .step.done { border-color: var(--ok); }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li {
+      display: grid;
+      grid-template-columns: 18px 1fr;
+      gap: 10px;
+      padding: 12px 0;
+      border-top: 1px solid var(--line);
+    }
+    li:first-child { border-top: 0; padding-top: 0; }
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      margin-top: 5px;
+      background: var(--wait);
+    }
+    .dot.ok { background: var(--ok); }
+    .label { font-weight: 600; }
+    .detail { color: var(--muted); margin-top: 3px; line-height: 1.4; }
+    button {
+      background: var(--accent);
+      color: var(--accent-text);
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid var(--line);
+    }
+    button[hidden] { display: none; }
+    .help { color: var(--muted); line-height: 1.5; }
+    .help code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.92em;
+    }
+    @media (max-width: 720px) {
+      .steps { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand">
+        <div class="mark">CB</div>
+        <div>
+          <h1>Cloudless Bots setup</h1>
+          <p class="lede">Keep the robot on your network and finish the Home Assistant checks below.</p>
+        </div>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="status-row">
+        <div>
+          <div class="muted">Home Assistant address</div>
+          <div class="host-row">
+            <div class="host" id="host">Looking up…</div>
+            <button class="secondary" id="copy" type="button">Copy</button>
+          </div>
+        </div>
+        <div class="pill" id="ready">Checking</div>
+      </div>
+      <p class="next" id="next">Checking the local service…</p>
+      <div class="robot" id="robot"></div>
+      <div class="steps" id="steps"></div>
+      <button id="restart" hidden>Restart Home Assistant</button>
+    </section>
+
+    <section class="card">
+      <ul id="checks"></ul>
+    </section>
+
+    <section class="card help">
+      <strong>Network notes</strong>
+      <p>The robot must resolve Dreame hostnames to the address above. If this App can use port 53, set the router DNS server to that address. If AdGuard or Pi-hole already uses port 53, add a rewrite for <code>*.iot.dreame.tech</code>.</p>
+      <p>Also block the robot from the internet, and leave LAN access open.</p>
+    </section>
+  </main>
+  <script>
+    const hostEl = document.getElementById("host");
+    const nextEl = document.getElementById("next");
+    const checksEl = document.getElementById("checks");
+    const restartBtn = document.getElementById("restart");
+    const readyEl = document.getElementById("ready");
+    const robotEl = document.getElementById("robot");
+    const stepsEl = document.getElementById("steps");
+    const copyBtn = document.getElementById("copy");
+
+    function text(value) {
+      return String(value ?? "");
+    }
+
+    function stepState(checks, ids) {
+      return ids.every((id) => checks.find((item) => item.id === id)?.ok);
+    }
+
+    function renderSteps(checks) {
+      const steps = [
+        ["Service", stepState(checks, ["service", "broker", "uploads"])],
+        ["Home Assistant", stepState(checks, ["integration"])],
+        ["Network", stepState(checks, ["dns"])],
+        ["Robot", stepState(checks, ["robot", "map"])],
+      ];
+      stepsEl.replaceChildren();
+      for (const [label, done] of steps) {
+        const item = document.createElement("div");
+        item.className = "step" + (done ? " done" : "");
+        const title = document.createElement("strong");
+        title.textContent = label;
+        const detail = document.createElement("span");
+        detail.textContent = done ? "Ready" : "Waiting";
+        item.append(title, detail);
+        stepsEl.appendChild(item);
+      }
+    }
+
+    async function refresh() {
+      const response = await fetch("setup/status", { cache: "no-store" });
+      const data = await response.json();
+      hostEl.textContent = data.advertise_host || "Unknown";
+      nextEl.textContent = data.next_step || "";
+      readyEl.textContent = data.ready ? "Ready" : "Setup in progress";
+      readyEl.classList.toggle("ready", Boolean(data.ready));
+      const robot = data.robot || {};
+      if (robot.online) {
+        const bits = ["Robot connected"];
+        if (robot.activity) bits.push(robot.activity.replaceAll("_", " "));
+        if (robot.battery != null) bits.push(robot.battery + "% battery");
+        robotEl.textContent = bits.join(" · ");
+      } else {
+        robotEl.textContent = "Waiting for the robot to connect.";
+      }
+      restartBtn.hidden = !(data.can_restart_ha && data.ha && data.ha.installed && data.ha.loaded === false);
+      renderSteps(data.checks || []);
+      checksEl.replaceChildren();
+      for (const check of data.checks || []) {
+        const item = document.createElement("li");
+        const dot = document.createElement("span");
+        dot.className = "dot" + (check.ok ? " ok" : "");
+        const body = document.createElement("div");
+        const label = document.createElement("div");
+        label.className = "label";
+        label.textContent = text(check.label);
+        const detail = document.createElement("div");
+        detail.className = "detail";
+        detail.textContent = text(check.detail);
+        body.append(label, detail);
+        item.append(dot, body);
+        checksEl.appendChild(item);
+      }
+    }
+
+    copyBtn.addEventListener("click", async () => {
+      const value = hostEl.textContent || "";
+      try {
+        await navigator.clipboard.writeText(value);
+        copyBtn.textContent = "Copied";
+        setTimeout(() => { copyBtn.textContent = "Copy"; }, 1500);
+      } catch (err) {
+        copyBtn.textContent = "Copy failed";
+      }
+    });
+
+    restartBtn.addEventListener("click", async () => {
+      restartBtn.disabled = true;
+      restartBtn.textContent = "Restarting Home Assistant…";
+      await fetch("setup/restart-ha", { method: "POST" });
+    });
+
+    refresh().catch(() => {
+      nextEl.textContent = "The setup page could not read the current status.";
+    });
+    setInterval(() => { refresh().catch(() => {}); }, 3000);
+  </script>
+</body>
+</html>
