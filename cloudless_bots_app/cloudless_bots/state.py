@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .mapping import HA_ACTIVITY, STATE_NAMES, named_status, public_properties
+from .models import describe_model, model_from_firmware, normalize_model
 
 
 @dataclass
@@ -44,9 +45,13 @@ class RobotState:
                 "rooms": self.map_info.get("rooms") or [],
             },
         )
+        model_id = self.model or model_from_firmware(self.properties.get("99.17"))
+        identity = describe_model(model_id)
         return {
             "online": self.online,
-            "model": self.model or "dreame.vacuum.r2469a",
+            "model": identity["model"],
+            "product_name": identity["product_name"],
+            "supported": identity["supported"],
             "firmware": firmware,
             "last_seen": self.last_seen,
             "state_code": state_code,
@@ -90,7 +95,7 @@ class StateStore:
             if did:
                 self.state.did = did
             if model:
-                self.state.model = model
+                self.state.model = normalize_model(model) or model
             if firmware:
                 self.state.firmware = firmware
             self.state.last_seen = time.time()

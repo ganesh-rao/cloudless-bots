@@ -38,6 +38,6 @@ class CloudlessBotsEntity(CoordinatorEntity[CloudlessBotsCoordinator]):
             identifiers={(DOMAIN, "cloudless_bots")},
             name="Dreame",
             manufacturer="Dreame",
-            model=self.status.get("model") or "L10s Ultra Gen 2",
+            model=self.status.get("product_name") or self.status.get("model") or "L10s Ultra Gen 2",
             sw_version=self.status.get("firmware"),
         )

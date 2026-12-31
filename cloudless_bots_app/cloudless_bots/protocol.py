@@ -1,4 +1,4 @@
-"""Dreame MQTT application protocol for the L10s Ultra Gen 2."""
+"""Dreame MQTT application protocol for L10s Ultra Gen 2 robots."""
 
 from __future__ import annotations
 

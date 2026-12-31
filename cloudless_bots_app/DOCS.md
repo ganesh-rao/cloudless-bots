@@ -3,6 +3,10 @@
 This App lets Home Assistant control your Dreame robot on your home network.
 The robot talks to Home Assistant instead of the Dreame cloud.
 
+This App works with a Dreame L10s Ultra Gen 2. These model codes work:
+`dreame.vacuum.r2469a`, `dreame.vacuum.r2469x`, and `dreame.vacuum.r5020a`.
+Other Dreame models are untested.
+
 ## Install
 
 1. Pair the robot with the Dreame app once, so it is on your home Wi-Fi.

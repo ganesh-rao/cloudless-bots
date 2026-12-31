@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.4
+
+- Cloudless Bots now supports the L10s Ultra Gen 2 models `dreame.vacuum.r2469a`, `dreame.vacuum.r2469x`, and `dreame.vacuum.r5020a`.
+- The README lists those models in a Supported models section.
+
 ## 0.7.3
 
 - Live integration tests now start the local service, DNS, setup page, a fake robot, and the Home Assistant client together.

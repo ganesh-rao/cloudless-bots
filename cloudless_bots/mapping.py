@@ -1,8 +1,10 @@
-"""MIoT property, action, and Home Assistant entity catalog for r2469a."""
+"""MIoT property, action, and Home Assistant entity catalog for L10s Ultra Gen 2."""
 
 from __future__ import annotations
 
 from typing import Any
+
+from .models import PRODUCT_NAME, list_supported_models
 
 
 # Properties that should never be copied into Home Assistant attributes.
@@ -508,6 +510,8 @@ def catalog() -> dict[str, Any]:
         "suction_levels": SUCTION_LEVELS,
         "cleaning_modes": CLEANING_MODES,
         "water_volumes": WATER_VOLUMES,
+        "models": list_supported_models(),
+        "product_name": PRODUCT_NAME,
     }
 
 

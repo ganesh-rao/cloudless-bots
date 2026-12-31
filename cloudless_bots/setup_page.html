@@ -307,8 +307,10 @@
       const haOk = (data.checks || []).some((check) => check.id === "integration" && check.ok);
       if (robot.online) {
         const bits = ["Robot connected"];
+        if (robot.product_name) bits.push(robot.product_name);
         if (robot.activity) bits.push(robot.activity.replaceAll("_", " "));
         if (robot.battery != null) bits.push(robot.battery + "% battery");
+        if (robot.supported === false) bits.push("untested model");
         robotEl.textContent = bits.join(" · ");
       } else if (dnsOk && haOk) {
         robotEl.textContent = "Waiting for the robot to connect.";

@@ -9,9 +9,15 @@ Most people install the **Cloudless Bots** Home Assistant App.
 
 ## Before you start
 
-- A Dreame L10s Ultra Gen 2, model `dreame.vacuum.r2469a`
 - The robot already on your home Wi-Fi. Use the Dreame app once to do that.
 - Home Assistant, with **Settings → Apps** available
+
+## Supported models
+
+- Dreame L10s Ultra Gen 2
+  - `dreame.vacuum.r2469a`
+  - `dreame.vacuum.r2469x`
+  - `dreame.vacuum.r5020a`
 
 Other Dreame models are untested. Live camera streaming and firmware updates
 still use the Dreame cloud.
