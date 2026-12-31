@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3
+
+- Live integration tests now start the local service, DNS, setup page, a fake robot, and the Home Assistant client together.
+
 ## 0.7.2
 
 - The setup page shows one next step, a short progress list, and plainer language.

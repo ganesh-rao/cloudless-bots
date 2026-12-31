@@ -17,7 +17,7 @@ from .const import CONF_HOST, CONF_PORT, DOMAIN, PLATFORMS
 from .coordinator import CloudlessBotsCoordinator
 
 PANEL_FILE = "/cloudless_bots_panel/cloudless-map-panel.js"
-PANEL_URL = PANEL_FILE + "?v=0.7.2"
+PANEL_URL = PANEL_FILE + "?v=0.7.3"
 PANEL_PATH = "cloudless-map"
 
 SERVICE_ZONES = "set_restricted_zones"
