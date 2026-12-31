@@ -98,6 +98,18 @@ curl http://127.0.0.1:8787/status
 `online: true` means the robot has connected to the local broker.
 The map appears at `/map.png` after the robot uploads one.
 
+## Tests
+
+The service itself needs only the Python standard library. The test suite also
+uses `coverage`.
+
+```bash
+python3 -m coverage run -m unittest discover -s tests -q
+python3 -m coverage report
+```
+
+The report fails if line coverage or branch coverage is below 100%.
+
 ## Hardware note
 
 This service is a small Python process with no third-party packages. Home

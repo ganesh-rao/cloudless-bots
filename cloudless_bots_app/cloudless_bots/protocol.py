@@ -103,12 +103,11 @@ class DreameProtocol:
         log.info("update_map_data result %s", result)
         inner = result.get("result") if isinstance(result.get("result"), dict) else result
         code = None
-        if isinstance(inner, dict):
-            outs = inner.get("out") if isinstance(inner.get("out"), list) else []
-            if outs and isinstance(outs[0], dict):
-                code = outs[0].get("value")
-            if inner.get("code") not in (None, 0):
-                raise RuntimeError(f"map edit failed: {inner}")
+        outs = inner.get("out") if isinstance(inner.get("out"), list) else []
+        if outs and isinstance(outs[0], dict):
+            code = outs[0].get("value")
+        if inner.get("code") not in (None, 0):
+            raise RuntimeError(f"map edit failed: {inner}")
         if code not in (None, 0):
             raise RuntimeError(f"map edit rejected with code {code}")
         try:
@@ -363,12 +362,8 @@ class DreameProtocol:
         if not did:
             return
         if pair or method == "dev_start":
-            fw = None
             inner = data.get("params") if isinstance(data.get("params"), dict) else {}
-            if isinstance(inner, dict):
-                fw = inner.get("ver")
-                model = inner.get("model")
-                self.store.set_identity(did=did, model=model, firmware=fw)
+            self.store.set_identity(did=did, model=inner.get("model"), firmware=inner.get("ver"))
             self._reply(did, {"id": msg_id})
             return
         if method == "local.query_time":

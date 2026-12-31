@@ -38,9 +38,12 @@ class CloudlessBotsApi:
             with urlopen(req, timeout=10) as response:
                 return response.read()
         except HTTPError as exc:
-            if exc.code == 404:
-                return None
-            raise _api_error(exc) from exc
+            try:
+                if exc.code == 404:
+                    return None
+                raise _api_error(exc) from exc
+            finally:
+                exc.close()
         except URLError as exc:
             raise _api_error(exc) from exc
 
@@ -88,6 +91,9 @@ class CloudlessBotsApi:
             with urlopen(req, timeout=30) as response:
                 return json.loads(response.read().decode())
         except HTTPError as exc:
-            raise _api_error(exc) from exc
+            try:
+                raise _api_error(exc) from exc
+            finally:
+                exc.close()
         except URLError as exc:
             raise _api_error(exc) from exc

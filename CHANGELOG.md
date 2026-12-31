@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1
+
+- Property updates skip malformed items instead of crashing.
+- HTTP error responses from Home Assistant, Supervisor, and AdGuard Home are closed after use.
+- The test suite now requires 100% line coverage and 100% branch coverage.
+
 ## 0.7.0
 
 - If AdGuard Home already uses port 53, the setup page can add the Dreame DNS

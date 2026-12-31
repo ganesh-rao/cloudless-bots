@@ -224,10 +224,13 @@ def _json_request(
         with urlopen(req, timeout=timeout) as response:
             raw = response.read()
     except HTTPError as exc:
-        if "45158" in url and exc.code in {401, 403}:
-            raise _AdGuardLoginRequired("AdGuard Home requires a login.") from exc
-        detail = exc.read().decode("utf-8", "replace")
-        raise RuntimeError(f"{exc.code} {detail}".strip()) from exc
+        try:
+            if "45158" in url and exc.code in {401, 403}:
+                raise _AdGuardLoginRequired("AdGuard Home requires a login.") from exc
+            detail = exc.read().decode("utf-8", "replace")
+            raise RuntimeError(f"{exc.code} {detail}".strip()) from exc
+        finally:
+            exc.close()
     except URLError as exc:
         raise RuntimeError(str(exc.reason or exc)) from exc
     if not raw:

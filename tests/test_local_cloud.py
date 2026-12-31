@@ -208,7 +208,8 @@ class BrokerTests(unittest.TestCase):
             time.sleep(0.05)
         topics = [item.topic for item in self.robot.received]
         self.assertTrue(any(topic.startswith("/result/") for topic in topics))
-        status = json.loads(urlopen(f"http://127.0.0.1:{self.api_port}/status", timeout=3).read())
+        with urlopen(f"http://127.0.0.1:{self.api_port}/status", timeout=3) as response:
+            status = json.loads(response.read())
         self.assertTrue(status["online"])
         self.assertEqual(status["battery"], 91)
         self.assertEqual(status["activity"], "docked")
@@ -220,7 +221,8 @@ class BrokerTests(unittest.TestCase):
             payload = json.loads(response.read().decode())
         self.assertTrue(payload["ok"])
         self.assertTrue(any(item.topic.startswith("/ctrl/") for item in self.robot.received))
-        status = json.loads(urlopen(f"http://127.0.0.1:{self.api_port}/status", timeout=3).read())
+        with urlopen(f"http://127.0.0.1:{self.api_port}/status", timeout=3) as response:
+            status = json.loads(response.read())
         self.assertEqual(status["battery"], 84)
 
 

@@ -98,6 +98,8 @@ class StateStore:
     def update_properties(self, items: list[dict[str, Any]]) -> None:
         with self._lock:
             for item in items:
+                if not isinstance(item, dict):
+                    continue
                 siid = item.get("siid")
                 piid = item.get("piid")
                 if siid is None or piid is None:

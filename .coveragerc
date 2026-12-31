@@ -1,0 +1,10 @@
+[run]
+branch = True
+source =
+    cloudless_bots
+    custom_components/cloudless_bots
+    tools
+
+[report]
+show_missing = True
+fail_under = 100

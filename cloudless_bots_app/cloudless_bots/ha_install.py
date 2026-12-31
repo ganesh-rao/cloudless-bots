@@ -232,8 +232,11 @@ def _json_request(method: str, url: str, body: dict[str, Any] | None = None) -> 
         with urlopen(req, timeout=15) as response:
             raw = response.read()
     except HTTPError as exc:
-        detail = exc.read().decode("utf-8", "replace")
-        raise RuntimeError(f"{exc.code} {detail}".strip()) from exc
+        try:
+            detail = exc.read().decode("utf-8", "replace")
+            raise RuntimeError(f"{exc.code} {detail}".strip()) from exc
+        finally:
+            exc.close()
     except URLError as exc:
         raise RuntimeError(str(exc.reason or exc)) from exc
     if not raw:
