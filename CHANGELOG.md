@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.2
+
+- The setup page shows one next step, a short progress list, and plainer language.
+- Setup docs, App options, and the map panel use the same novice-friendly wording.
+- The network step stays current until this machine looks up the robot names at Home Assistant, or until the robot connects.
+
 ## 0.7.1
 
 - Property updates skip malformed items instead of crashing.

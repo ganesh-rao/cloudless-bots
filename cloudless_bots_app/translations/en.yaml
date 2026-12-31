@@ -1,10 +1,10 @@
 configuration:
   advertise_host:
-    name: Home Assistant IP
-    description: Leave empty to detect the address automatically.
+    name: Home Assistant address
+    description: Leave this empty unless the automatic address is wrong.
   dns_enabled:
-    name: Built-in DNS
-    description: Turn this off if AdGuard Home already provides DNS.
+    name: Help the robot find Home Assistant
+    description: Leave this on unless AdGuard Home or another DNS server already runs on this machine. The setup page will tell you if you need to change it.
   upstream_dns:
-    name: Upstream DNS
-    description: Used for names other than Dreame. Leave empty to detect automatically.
+    name: Other DNS server
+    description: Used for names other than the robot. Leave empty to detect it automatically.

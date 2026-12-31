@@ -1,35 +1,44 @@
 # Cloudless Bots
 
-This App runs Cloudless Bots on the Home Assistant machine. The robot
-talks to Home Assistant on your network.
+This App lets Home Assistant control your Dreame robot on your home network.
+The robot talks to Home Assistant instead of the Dreame cloud.
 
 ## Install
 
 1. Pair the robot with the Dreame app once, so it is on your home Wi-Fi.
 2. Install and start this App.
-3. Open the App page.
-4. Follow the next step on that page.
-5. Restart the robot.
+3. Open the App. The setup page shows the one thing to do next.
+4. If the page asks you to restart Home Assistant, tap that button, wait a
+   minute, then come back.
+5. Do the network step on that page.
+6. Block the robot from the internet in your router. Leave home Wi-Fi on.
+7. Turn the robot off and on, then wait until the page says it is ready.
 
-The App installs the **Cloudless Bots** integration into Home Assistant. If the
-setup page asks you to restart Home Assistant, do that once.
+The App adds Cloudless Bots to Home Assistant for you.
 
-## DNS
+## Network step
 
-The robot must resolve Dreame hostnames to this Home Assistant machine.
+The robot looks up Dreame names to find the cloud. Those names need to point
+at Home Assistant instead. The setup page shows the right path for your home:
 
-- If this App can use port 53, set your router DNS server to the Home Assistant
-  address shown on the setup page.
-- If AdGuard Home already uses port 53, open the setup page and
-  add the Dreame DNS rules. If AdGuard Home requires a login, the setup page
-  shows the rewrites to add in AdGuard Home.
-- If another DNS server already uses port 53, the setup page shows the
-  Dreame DNS rules to add on that server.
+- If this App can answer those names, copy the Home Assistant address from
+  the page. On your Wi-Fi router, find the DNS setting and set it to that
+  address.
+- If AdGuard Home is already running, tap **Point the robot here**. If
+  AdGuard Home asks you to sign in, the page shows the rules to add there.
+- If another DNS server is already running, the page shows the rules to add
+  on that server.
 
-Also block the robot from the internet, and leave LAN access open. Some robots
-ignore the DNS server from DHCP and query a public resolver directly.
+Some robots ignore the DNS setting from the router. Blocking the robot from
+the internet stops it from reaching the Dreame cloud.
 
 ## After setup
 
 The vacuum appears in Home Assistant. Open **Cloudless Map** in the sidebar to
-clean rooms, edit no-go zones and virtual walls, and manage schedules.
+clean a room, rename rooms, draw keep-out areas, and edit schedules.
+
+## If something is stuck
+
+Leave this App running, open the setup page, and do the highlighted step.
+If the robot never connects, check the network step, block the robot from the
+internet, and turn the robot off and on.

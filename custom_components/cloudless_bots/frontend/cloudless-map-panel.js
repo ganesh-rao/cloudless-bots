@@ -116,19 +116,20 @@ class CloudlessMapPanel extends HTMLElement {
         <div class="wrap" id="wrap">
           <div class="map">
             <div class="tools">
-              <button data-tool="nogo">No-go zone</button>
-              <button data-tool="nomop">No-mop zone</button>
-              <button data-tool="wall">Virtual wall</button>
+              <button data-tool="nogo">Keep out</button>
+              <button data-tool="nomop">Don't mop</button>
+              <button data-tool="wall">Wall</button>
               <button data-tool="split">Split room</button>
+              <button id="cancel-draw" type="button">Cancel</button>
             </div>
-            <p class="muted hint" id="hint">Choose a tool, then draw on the map.</p>
+            <p class="muted hint" id="hint">Choose a tool, then tap the map.</p>
             <div class="msg" id="msg"></div>
             <canvas id="canvas"></canvas>
           </div>
           <div class="side">
             <div class="tabs">
               <button data-tab="rooms">Rooms</button>
-              <button data-tab="zones">Areas</button>
+              <button data-tab="zones">Keep-out</button>
               <button data-tab="schedules">Schedules</button>
               <button data-tab="history">History</button>
             </div>
@@ -141,7 +142,7 @@ class CloudlessMapPanel extends HTMLElement {
                   <label><input id="sched-enabled" type="checkbox" checked /> Enabled</label>
                 </div>
                 <div class="chips" id="sched-days"></div>
-                <div class="muted" style="margin: 8px 0;">Rooms, leave empty for the whole map</div>
+                <div class="muted" style="margin: 8px 0;">Rooms to clean. Leave all unselected for the whole home.</div>
                 <div class="chips" id="sched-rooms"></div>
                 <div class="row" style="margin-top: 10px;">
                   <button id="sched-save">Save schedule</button>
@@ -182,18 +183,21 @@ class CloudlessMapPanel extends HTMLElement {
       this._call("button.press", { entity_id: this._buttonId("Refresh Map") });
     });
     this.shadowRoot.getElementById("sched-save").addEventListener("click", () => this._saveSchedule());
+    this.shadowRoot.getElementById("cancel-draw").addEventListener("click", () => this._cancelDraw());
     const canvas = this.shadowRoot.getElementById("canvas");
     canvas.addEventListener("click", (event) => this._onCanvas(event));
     window.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
-        this._draft = [];
-        this._message = "";
-        this._draw(this._camera());
-        this.shadowRoot.getElementById("msg").textContent = "";
-      }
+      if (event.key === "Escape") this._cancelDraw();
     });
     this._syncTools();
     this._syncTabs();
+  }
+
+  _cancelDraw() {
+    this._draft = [];
+    this._message = "";
+    this._draw(this._camera());
+    this.shadowRoot.getElementById("msg").textContent = "";
   }
 
   _syncTools() {
@@ -201,12 +205,12 @@ class CloudlessMapPanel extends HTMLElement {
       button.classList.toggle("active", button.dataset.tool === this._tool);
     });
     const hints = {
-      nogo: "Click two corners to add a no-go zone. Escape cancels the draft.",
-      nomop: "Click two corners to add a no-mop zone. Escape cancels the draft.",
-      wall: "Click two points to add a virtual wall. Escape cancels the draft.",
+      nogo: "Tap two opposite corners of the area the robot should avoid.",
+      nomop: "Tap two opposite corners of the area the robot should vacuum but not mop.",
+      wall: "Tap two ends of a wall the robot should not cross.",
       split: this._selectedRoom
-        ? `Draw a split line across ${this._roomLabel(this._roomById(this._selectedRoom))}.`
-        : "Select a room, then draw a split line across it.",
+        ? `Draw a line across ${this._roomLabel(this._roomById(this._selectedRoom))} to split it.`
+        : "Choose a room, then draw a line across it to split it.",
     };
     this.shadowRoot.getElementById("hint").textContent = hints[this._tool] || "";
   }
@@ -278,8 +282,9 @@ class CloudlessMapPanel extends HTMLElement {
   _renderStatus() {
     const vacuum = this._vacuum();
     const battery = Object.values(this._hass.states).find((state) => state.entity_id.startsWith("sensor.") && state.attributes.device_class === "battery");
-    const activity = vacuum ? vacuum.state : "unavailable";
-    const bits = [activity.replaceAll("_", " ")];
+    const raw = vacuum ? vacuum.state : "unavailable";
+    const activity = raw === "unavailable" || raw === "unknown" ? "Not connected" : raw.replaceAll("_", " ");
+    const bits = [activity];
     if (battery && battery.state !== "unknown") bits.push(`${battery.state}% battery`);
     const text = bits.join(" · ");
     if (text === this._statusKey) return;
@@ -301,7 +306,7 @@ class CloudlessMapPanel extends HTMLElement {
       if (this._image && this._image.src) URL.revokeObjectURL(this._image.src);
       this._image = image;
     } catch (err) {
-      this._message = "Map image is not available yet.";
+      this._message = "The map is not ready yet. It appears after the robot uploads one.";
     }
   }
 
@@ -392,7 +397,7 @@ class CloudlessMapPanel extends HTMLElement {
     } else if (this._tool === "split") {
       const roomId = this._selectedRoom;
       if (!roomId) {
-        this._message = "Select a room before splitting.";
+        this._message = "Choose a room first, then draw a line across it.";
         this.shadowRoot.getElementById("msg").textContent = this._message;
         return;
       }
@@ -422,7 +427,7 @@ class CloudlessMapPanel extends HTMLElement {
     if (!rooms.length) {
       const empty = document.createElement("div");
       empty.className = "muted";
-      empty.textContent = "No rooms on the saved map yet.";
+      empty.textContent = "No rooms yet. The map appears after the robot uploads one.";
       root.appendChild(empty);
       return;
     }
@@ -452,7 +457,7 @@ class CloudlessMapPanel extends HTMLElement {
       split.addEventListener("click", () => {
         this._selectedRoom = Number(room.id);
         this._tool = "split";
-        this._message = `Draw a split line across ${this._roomLabel(room)}.`;
+        this._message = `Draw a line across ${this._roomLabel(room)} to split it.`;
         this._syncTools();
         this._renderRooms(camera);
       });
@@ -475,7 +480,7 @@ class CloudlessMapPanel extends HTMLElement {
       mergeBtn.textContent = "Merge";
       mergeBtn.addEventListener("click", () => {
         if (!merge.value) {
-          this._message = "Choose a room to merge with.";
+          this._message = "Choose the other room to merge with.";
           this.shadowRoot.getElementById("msg").textContent = this._message;
           return;
         }
@@ -498,7 +503,7 @@ class CloudlessMapPanel extends HTMLElement {
   _renderZones(camera) {
     const root = this.shadowRoot.getElementById("zones");
     if (!camera) {
-      root.innerHTML = `<div class="muted">Map camera is not ready.</div>`;
+      root.innerHTML = `<div class="muted">The map is not ready yet.</div>`;
       return;
     }
     const walls = camera.attributes.virtual_walls || [];
@@ -508,15 +513,15 @@ class CloudlessMapPanel extends HTMLElement {
     if (key === this._zonesKey && root.childElementCount) return;
     this._zonesKey = key;
     const items = [
-      ...walls.map((item, index) => ({ kind: "walls", index, label: `Virtual wall ${index + 1}` })),
-      ...zones.map((item, index) => ({ kind: "zones", index, label: `No-go zone ${index + 1}` })),
-      ...mops.map((item, index) => ({ kind: "no_mops", index, label: `No-mop zone ${index + 1}` })),
+      ...walls.map((item, index) => ({ kind: "walls", index, label: `Wall ${index + 1}` })),
+      ...zones.map((item, index) => ({ kind: "zones", index, label: `Keep-out area ${index + 1}` })),
+      ...mops.map((item, index) => ({ kind: "no_mops", index, label: `Don't mop area ${index + 1}` })),
     ];
     root.replaceChildren();
     if (!items.length) {
       const empty = document.createElement("div");
       empty.className = "muted";
-      empty.textContent = "No restricted areas yet. Draw on the map.";
+      empty.textContent = "No keep-out areas yet. Choose a tool, then tap the map.";
       root.appendChild(empty);
       return;
     }
@@ -574,7 +579,7 @@ class CloudlessMapPanel extends HTMLElement {
     if (!schedules.length) {
       const empty = document.createElement("div");
       empty.className = "muted";
-      empty.textContent = "No schedules on the robot.";
+      empty.textContent = "No schedules yet. Add one above.";
       root.appendChild(empty);
       return;
     }
@@ -588,7 +593,7 @@ class CloudlessMapPanel extends HTMLElement {
       const detail = document.createElement("div");
       detail.className = "muted";
       const roomNames = (task.rooms || []).map((id) => this._roomLabel(rooms.find((room) => Number(room.id) === Number(id)) || { id, name: "Room" }));
-      detail.textContent = `${task.once ? "Once" : (task.days || []).join(", ")} · ${roomNames.length ? roomNames.join(", ") : "Whole map"}`;
+      detail.textContent = `${task.once ? "Once" : (task.days || []).join(", ")} · ${roomNames.length ? roomNames.join(", ") : "Whole home"}`;
       const row = document.createElement("div");
       row.className = "row";
       const toggle = document.createElement("button");
@@ -628,13 +633,16 @@ class CloudlessMapPanel extends HTMLElement {
     root.replaceChildren();
     const totals = document.createElement("div");
     totals.className = "card muted";
-    const count = sensor ? sensor.state : "—";
-    totals.textContent = `${count} cleans · ${this._formatMinutes(attrs.total_cleaning_time)} · ${this._formatArea(attrs.total_cleaned_area)}`;
+    if (!sensor) {
+      totals.textContent = "Cleaning totals appear after the robot connects.";
+    } else {
+      totals.textContent = `${sensor.state} cleans · ${this._formatMinutes(attrs.total_cleaning_time)} · ${this._formatArea(attrs.total_cleaned_area)}`;
+    }
     root.appendChild(totals);
     if (!sessions.length) {
       const empty = document.createElement("div");
       empty.className = "muted";
-      empty.textContent = "No local session records yet. Totals still come from the robot.";
+      empty.textContent = "No cleans recorded here yet.";
       root.appendChild(empty);
       return;
     }
@@ -697,13 +705,13 @@ class CloudlessMapPanel extends HTMLElement {
   async _cleanRoom(roomId) {
     const vacuum = this._vacuum();
     if (!vacuum) {
-      this._message = "Vacuum entity is not available.";
+      this._message = "The robot is not connected yet.";
       this.shadowRoot.getElementById("msg").textContent = this._message;
       return;
     }
     if (this._busy) return;
     this._busy = true;
-    this._message = "Sending room clean to the robot…";
+      this._message = "Starting a room clean…";
     this.shadowRoot.getElementById("msg").textContent = this._message;
     try {
       await this._hass.callService("vacuum", "clean_area", {
@@ -712,7 +720,7 @@ class CloudlessMapPanel extends HTMLElement {
       });
       this._message = "Room clean started.";
     } catch (err) {
-      this._message = err.message || "The robot rejected that clean.";
+      this._message = err.message || "The robot could not start that clean.";
     } finally {
       this._busy = false;
       this.shadowRoot.getElementById("msg").textContent = this._message;
@@ -722,14 +730,14 @@ class CloudlessMapPanel extends HTMLElement {
   async _service(name, data) {
     if (this._busy) return;
     this._busy = true;
-    this._message = "Sending to robot…";
+      this._message = "Sending the change to the robot…";
     this.shadowRoot.getElementById("msg").textContent = this._message;
     try {
       await this._hass.callService("cloudless_bots", name, data);
-      this._message = "Robot accepted the change. Waiting for the map to refresh.";
+      this._message = "The robot accepted the change. The map will refresh in a moment.";
       setTimeout(() => this._sync(), 2500);
     } catch (err) {
-      this._message = err.message || "The robot rejected that change.";
+      this._message = err.message || "The robot could not save that change.";
     } finally {
       this._busy = false;
       this.shadowRoot.getElementById("msg").textContent = this._message;

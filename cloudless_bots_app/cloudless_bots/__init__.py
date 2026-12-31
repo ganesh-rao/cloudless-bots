@@ -1,3 +1,3 @@
 """Cloudless Bots local service for Home Assistant."""
 
-__version__ = "0.7.1"
+__version__ = "0.7.2"

@@ -1,6 +1,6 @@
 # Cloudless Bots
 
-Local control for a Dreame robot. The App stands in for the Dreame cloud on
-your Home Assistant machine.
+Control a Dreame robot from Home Assistant, on your home network.
 
-After install, open the App page and follow the setup checks.
+After install, open the App and follow the setup page. It tells you the one
+thing to do next, including how to help the robot find Home Assistant.

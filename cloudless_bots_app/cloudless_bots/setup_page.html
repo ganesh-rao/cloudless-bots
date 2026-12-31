@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cloudless Bots setup</title>
+  <title>Set up your robot</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -44,7 +44,7 @@
       color: var(--text);
     }
     main {
-      max-width: 820px;
+      max-width: 720px;
       margin: 0 auto;
       padding: 28px 16px 48px;
     }
@@ -65,6 +65,7 @@
       font-weight: 700;
     }
     h1 { margin: 0; font-size: 1.7rem; }
+    h2 { margin: 0 0 12px; font-size: 1.05rem; }
     .lede, .muted { color: var(--muted); }
     .lede { margin: 8px 0 0; line-height: 1.5; }
     .card {
@@ -94,6 +95,23 @@
       background: var(--ok-bg);
       color: var(--ok);
     }
+    .next {
+      font-size: 1.2rem;
+      font-weight: 650;
+      margin: 14px 0 0;
+      line-height: 1.45;
+    }
+    .robot {
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .robot:empty { display: none; }
+    .host-box {
+      margin-top: 16px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
     .host-row {
       display: flex;
       gap: 8px;
@@ -103,42 +121,53 @@
     }
     .host {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 1.15rem;
+      font-size: 1.25rem;
     }
-    .next {
-      font-size: 1.08rem;
-      font-weight: 650;
-      margin: 14px 0 0;
-      line-height: 1.45;
+    .guide {
+      list-style: none;
+      padding: 0;
+      margin: 0;
     }
-    .robot {
-      color: var(--muted);
-      margin-top: 8px;
-    }
-    .steps {
+    .guide li {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-      margin-top: 16px;
+      grid-template-columns: 28px 1fr;
+      gap: 10px;
+      padding: 10px 0;
+      border-top: 1px solid var(--line);
     }
-    .step {
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 10px;
-      min-height: 72px;
+    .guide li:first-child { border-top: 0; padding-top: 0; }
+    .num {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+      background: var(--wait-bg);
+      color: var(--wait);
     }
-    .step strong { display: block; margin-bottom: 4px; }
-    .step span { color: var(--muted); font-size: 0.85rem; }
-    .step.done { border-color: var(--ok); }
-    ul { list-style: none; padding: 0; margin: 0; }
-    li {
+    .guide li.done .num {
+      background: var(--ok-bg);
+      color: var(--ok);
+    }
+    .guide li.current .title { color: var(--accent); }
+    .title { font-weight: 650; }
+    .state { color: var(--muted); font-size: 0.9rem; margin-top: 2px; }
+    details { margin-top: 16px; }
+    summary {
+      cursor: pointer;
+      font-weight: 650;
+    }
+    ul.checks { list-style: none; padding: 0; margin: 12px 0 0; }
+    ul.checks li {
       display: grid;
       grid-template-columns: 18px 1fr;
       gap: 10px;
       padding: 12px 0;
       border-top: 1px solid var(--line);
     }
-    li:first-child { border-top: 0; padding-top: 0; }
+    ul.checks li:first-child { border-top: 0; padding-top: 0; }
     .dot {
       width: 12px;
       height: 12px;
@@ -163,21 +192,17 @@
       color: var(--accent);
       border: 1px solid var(--line);
     }
-    button[hidden] { display: none; }
+    button[hidden], .host-box[hidden] { display: none; }
     .help { color: var(--muted); line-height: 1.5; }
-    .help code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.92em;
-    }
-    .rewrite-actions { margin-top: 14px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
     .rewrite-status { color: var(--muted); margin: 10px 0 0; line-height: 1.45; }
     .instructions {
       white-space: pre-line;
       margin: 10px 0 0;
       color: var(--text);
-    }
-    @media (max-width: 720px) {
-      .steps { grid-template-columns: 1fr 1fr; }
+      background: var(--bg);
+      border-radius: 12px;
+      padding: 12px;
     }
   </style>
 </head>
@@ -187,42 +212,46 @@
       <div class="brand">
         <div class="mark">CB</div>
         <div>
-          <h1>Cloudless Bots setup</h1>
-          <p class="lede">Keep the robot on your network and finish the Home Assistant checks below.</p>
+          <h1>Set up your robot</h1>
+          <p class="lede">Follow the highlighted step. This page updates by itself.</p>
         </div>
       </div>
     </header>
 
     <section class="card">
       <div class="status-row">
-        <div>
-          <div class="muted">Home Assistant address</div>
-          <div class="host-row">
-            <div class="host" id="host">Looking up…</div>
-            <button class="secondary" id="copy" type="button">Copy</button>
-          </div>
-        </div>
+        <h2>What to do now</h2>
         <div class="pill" id="ready">Checking</div>
       </div>
-      <p class="next" id="next">Checking the local service…</p>
+      <p class="next" id="next">Checking Cloudless Bots…</p>
       <div class="robot" id="robot"></div>
-      <div class="steps" id="steps"></div>
-      <div class="rewrite-actions">
-        <button id="rewrite" hidden type="button">Add Dreame DNS rules</button>
+      <div class="host-box" id="addressBox" hidden>
+        <div class="muted">Home Assistant address</div>
+        <div class="host-row">
+          <div class="host" id="host">Looking up…</div>
+          <button class="secondary" id="copy" type="button">Copy address</button>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="rewrite" hidden type="button">Point the robot here</button>
+        <button id="restart" hidden type="button">Restart Home Assistant</button>
       </div>
       <p class="rewrite-status" id="rewriteStatus" hidden></p>
       <p class="instructions" id="rewriteHelp" hidden></p>
-      <button id="restart" hidden>Restart Home Assistant</button>
     </section>
 
     <section class="card">
-      <ul id="checks"></ul>
+      <h2>Your progress</h2>
+      <ol class="guide" id="guide"></ol>
+      <details>
+        <summary>Show more details</summary>
+        <ul class="checks" id="checks"></ul>
+      </details>
     </section>
 
     <section class="card help">
-      <strong>Network notes</strong>
-      <p>The robot must resolve Dreame hostnames to the address above. If this App can use port 53, set the router DNS server to that address. If AdGuard Home already uses port 53, add the Dreame DNS rules from this page. If another DNS server already uses port 53, add the Dreame DNS rules shown on this page.</p>
-      <p>Also block the robot from the internet, and leave LAN access open.</p>
+      <strong>Keep the robot on your home network</strong>
+      <p>After the robot can find Home Assistant, block the robot from the internet in your router. The robot still needs your home Wi-Fi.</p>
     </section>
   </main>
   <script>
@@ -235,53 +264,56 @@
     const rewriteHelpEl = document.getElementById("rewriteHelp");
     const readyEl = document.getElementById("ready");
     const robotEl = document.getElementById("robot");
-    const stepsEl = document.getElementById("steps");
+    const guideEl = document.getElementById("guide");
     const copyBtn = document.getElementById("copy");
+    const addressBox = document.getElementById("addressBox");
     let rewriteBusy = false;
 
     function text(value) {
       return String(value ?? "");
     }
 
-    function stepState(checks, ids) {
-      return ids.every((id) => checks.find((item) => item.id === id)?.ok);
-    }
-
-    function renderSteps(checks) {
-      const steps = [
-        ["Service", stepState(checks, ["service", "broker", "uploads"])],
-        ["Home Assistant", stepState(checks, ["integration"])],
-        ["Network", stepState(checks, ["dns"])],
-        ["Robot", stepState(checks, ["robot", "map"])],
-      ];
-      stepsEl.replaceChildren();
-      for (const [label, done] of steps) {
-        const item = document.createElement("div");
-        item.className = "step" + (done ? " done" : "");
-        const title = document.createElement("strong");
-        title.textContent = label;
-        const detail = document.createElement("span");
-        detail.textContent = done ? "Ready" : "Waiting";
-        item.append(title, detail);
-        stepsEl.appendChild(item);
-      }
+    function renderGuide(guide) {
+      guideEl.replaceChildren();
+      (guide || []).forEach((step, index) => {
+        const item = document.createElement("li");
+        item.className = (step.done ? "done" : "") + (step.current ? " current" : "");
+        const num = document.createElement("div");
+        num.className = "num";
+        num.textContent = step.done ? "✓" : String(index + 1);
+        const body = document.createElement("div");
+        const title = document.createElement("div");
+        title.className = "title";
+        title.textContent = text(step.title);
+        const state = document.createElement("div");
+        state.className = "state";
+        state.textContent = step.done ? "Done" : step.current ? "Do this next" : "Later";
+        body.append(title, state);
+        item.append(num, body);
+        guideEl.appendChild(item);
+      });
     }
 
     async function refresh() {
       const response = await fetch("setup/status", { cache: "no-store" });
       const data = await response.json();
       hostEl.textContent = data.advertise_host || "Unknown";
+      addressBox.hidden = !data.show_address;
       nextEl.textContent = data.next_step || "";
       readyEl.textContent = data.ready ? "Ready" : "Setup in progress";
       readyEl.classList.toggle("ready", Boolean(data.ready));
       const robot = data.robot || {};
+      const dnsOk = (data.checks || []).some((check) => check.id === "dns" && check.ok);
+      const haOk = (data.checks || []).some((check) => check.id === "integration" && check.ok);
       if (robot.online) {
         const bits = ["Robot connected"];
         if (robot.activity) bits.push(robot.activity.replaceAll("_", " "));
         if (robot.battery != null) bits.push(robot.battery + "% battery");
         robotEl.textContent = bits.join(" · ");
-      } else {
+      } else if (dnsOk && haOk) {
         robotEl.textContent = "Waiting for the robot to connect.";
+      } else {
+        robotEl.textContent = "";
       }
       restartBtn.hidden = !(data.can_restart_ha && data.ha && data.ha.installed && data.ha.loaded === false);
       const rewrite = data.dns_rewrite || {};
@@ -290,12 +322,12 @@
       rewriteHelpEl.textContent = rewrite.instructions ? text(rewrite.instructions) : "";
       if (!rewriteBusy && rewrite.applied) {
         rewriteStatusEl.hidden = false;
-        rewriteStatusEl.textContent = "Dreame DNS rules are in place.";
+        rewriteStatusEl.textContent = "The robot can now find Home Assistant.";
       } else if (!rewriteBusy && !rewrite.can_apply && !rewrite.instructions) {
         rewriteStatusEl.hidden = true;
         rewriteStatusEl.textContent = "";
       }
-      renderSteps(data.checks || []);
+      renderGuide(data.guide || []);
       checksEl.replaceChildren();
       for (const check of data.checks || []) {
         const item = document.createElement("li");
@@ -319,7 +351,7 @@
       try {
         await navigator.clipboard.writeText(value);
         copyBtn.textContent = "Copied";
-        setTimeout(() => { copyBtn.textContent = "Copy"; }, 1500);
+        setTimeout(() => { copyBtn.textContent = "Copy address"; }, 1500);
       } catch (err) {
         copyBtn.textContent = "Copy failed";
       }
@@ -334,9 +366,9 @@
     rewriteBtn.addEventListener("click", async () => {
       rewriteBusy = true;
       rewriteBtn.disabled = true;
-      rewriteBtn.textContent = "Adding Dreame DNS rules…";
+      rewriteBtn.textContent = "Pointing the robot here…";
       rewriteStatusEl.hidden = false;
-      rewriteStatusEl.textContent = "Adding Dreame DNS rules…";
+      rewriteStatusEl.textContent = "Pointing the robot here…";
       try {
         const response = await fetch("setup/dns-rewrite", { method: "POST" });
         const result = await response.json();
@@ -348,16 +380,16 @@
           rewriteStatusEl.textContent = text(result.reason);
         }
       } catch (err) {
-        rewriteStatusEl.textContent = "The Dreame DNS rules could not be added.";
+        rewriteStatusEl.textContent = "The robot could not be pointed at Home Assistant.";
       }
       rewriteBusy = false;
       rewriteBtn.disabled = false;
-      rewriteBtn.textContent = "Add Dreame DNS rules";
+      rewriteBtn.textContent = "Point the robot here";
       refresh().catch(() => {});
     });
 
     refresh().catch(() => {
-      nextEl.textContent = "The setup page could not read the current status.";
+      nextEl.textContent = "This page could not read the current status. Refresh and try again.";
     });
     setInterval(() => { refresh().catch(() => {}); }, 3000);
   </script>

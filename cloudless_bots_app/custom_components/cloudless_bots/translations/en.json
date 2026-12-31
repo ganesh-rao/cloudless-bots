@@ -3,18 +3,18 @@
     "step": {
       "user": {
         "title": "Cloudless Bots",
-        "description": "Connect Home Assistant to the local Cloudless Bots service running on this machine.",
+        "description": "Connect Home Assistant to Cloudless Bots on this machine. If you installed the App, leave these values as they are.",
         "data": {
-          "host": "Service host",
-          "port": "Service port"
+          "host": "Cloudless Bots address",
+          "port": "Cloudless Bots port"
         }
       }
     },
     "error": {
-      "cannot_connect": "Could not reach the local Cloudless Bots service."
+      "cannot_connect": "Home Assistant could not reach Cloudless Bots. Make sure the App is running, then try again."
     },
     "abort": {
-      "already_configured": "Cloudless Bots is already configured."
+      "already_configured": "Cloudless Bots is already set up."
     }
   }
 }

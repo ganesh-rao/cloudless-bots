@@ -125,7 +125,7 @@ class GapTests(unittest.TestCase):
         ), patch.dict(os.environ, {}, clear=False):
             os.environ.pop("SUPERVISOR_TOKEN", None)
             result = ensure_config_entry()
-        self.assertIn("API is not available", result["reason"])
+        self.assertIn("not ready yet", result["reason"])
 
         response = MagicMock()
         response.read.return_value = b"{}"
@@ -273,12 +273,13 @@ class GapTests(unittest.TestCase):
             "cloudless_bots.setup.resolve_system", return_value="1.1.1.1"
         ):
             detail = _dns_check("1.1.1.1", True, 53, "")
-        self.assertNotIn("Point the robot DNS", detail["detail"])
+        self.assertTrue(detail["ok"])
+        self.assertNotIn("Wi-Fi router", detail["detail"])
         with patch("cloudless_bots.setup.query_a", return_value=None), patch(
             "cloudless_bots.setup.resolve_system", return_value=None
         ):
             detail = _dns_check("1.1.1.1", False, 53, "")
-        self.assertNotIn("currently resolves", detail["detail"])
+        self.assertNotIn("currently looks up", detail["detail"])
 
         header = struct.pack("!HHHHHH", 1, 0x8180, 1, 1, 0, 0)
         question = b"\x07example\x03com\x00" + struct.pack("!HH", 1, 1)

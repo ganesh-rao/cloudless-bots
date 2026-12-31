@@ -1,77 +1,98 @@
 # Cloudless Bots
 
-Fully local control for a Dreame robot in Home Assistant. The robot talks to
-this service on your network. Home Assistant exposes the vacuum, map, rooms,
-schedules, and station controls. Apple Home can use the vacuum entity through
-the HomeKit Bridge.
+Control a Dreame robot from Home Assistant, on your home network. The robot
+talks to Home Assistant instead of the Dreame cloud. You can start a clean,
+send the robot home, edit rooms, and set schedules. Apple Home can start,
+stop, and dock the vacuum through the HomeKit Bridge.
 
-The day-one install is the **Cloudless Bots** Home Assistant App.
+Most people install the **Cloudless Bots** Home Assistant App.
 
-## Supported robot
+## Before you start
 
-| Model | Product | Status |
-| --- | --- | --- |
-| `dreame.vacuum.r2469a` | Dreame L10s Ultra Gen 2 | Supported |
+- A Dreame L10s Ultra Gen 2, model `dreame.vacuum.r2469a`
+- The robot already on your home Wi-Fi. Use the Dreame app once to do that.
+- Home Assistant, with **Settings → Apps** available
 
 Other Dreame models are untested. Live camera streaming and firmware updates
-still use the vendor path and are not part of this local service.
+still use the Dreame cloud.
 
-## What you get
+## What you can do
 
-- Start, pause, stop, dock, and locate
-- Suction, water, wetness, and cleaning mode
-- Room cleaning from the saved map
-- Station wash, dry, and auto-empty
-- Consumables and reset buttons
-- Do Not Disturb, carpet, child lock, and other robot settings
-- Live map camera after the robot uploads a map
-- Map editing in the **Cloudless Map** sidebar: rooms, no-go zones, no-mop zones,
-  and virtual walls
-- Schedule editing and cleaning history
+- Start, pause, stop, dock, and find the robot
+- Change suction, water, and cleaning mode
+- Clean selected rooms
+- Wash and dry the mops, and empty the dustbin
+- See battery, errors, and replacement reminders
+- Open the map, rename rooms, and draw keep-out areas
+- Set cleaning schedules and look at cleaning history
 
-Apple Home uses the vacuum entity for start, stop, and dock. Room cleaning
-stays in Home Assistant.
+Apple Home can start, stop, and dock the vacuum. Room cleaning stays in
+Home Assistant.
 
-## Install as a Home Assistant App
+## Install
 
-1. Pair the robot with the Dreame app once, so it is on your home Wi-Fi.
-2. In Home Assistant, open **Settings > Apps > Install app**.
-3. Add this repository, then install **Cloudless Bots**.
-4. Start the App and open its setup page.
-5. Follow the next step on that page, then restart the robot.
+1. In Home Assistant, open **Settings → Apps → Install app**.
+2. Add this repository: `https://github.com/ganesh-rao/cloudless-bots`
+3. Install **Cloudless Bots**, then start it.
+4. Open the App. The setup page tells you the one thing to do next.
+5. If the page asks you to restart Home Assistant, tap that button, wait a
+   minute, then come back.
+6. Do the network step on that page. This is the important one: the robot
+   must find Home Assistant instead of the Dreame cloud.
+7. Block the robot from the internet in your router. Leave home Wi-Fi on.
+8. Turn the robot off and on, then wait until the setup page says it is ready.
 
-The App installs the **Cloudless Bots** integration. If the setup page asks you
-to restart Home Assistant, do that once.
+The App adds Cloudless Bots to Home Assistant for you. You do not need to
+fill in an address or port.
 
-The robot must resolve Dreame hostnames to the Home Assistant machine.
+### The network step
 
-- If the App can use port 53, set the router DNS server to the address shown
-  on the setup page.
-- If AdGuard Home already uses port 53, open the setup page and
-  add the Dreame DNS rules. If AdGuard Home requires a login, the setup page
-  shows the rewrites to add in AdGuard Home.
-- If another DNS server already uses port 53, the setup page shows the
-  Dreame DNS rules to add on that server.
+The robot looks up Dreame names to find the cloud. Those names need to point
+at Home Assistant instead. The setup page shows the right path for your home:
 
-Also block the robot from the internet, and leave LAN access open. Some robots
-ignore DHCP DNS and query a public resolver directly.
+- If this App can answer those names, copy the Home Assistant address from
+  the page. On your Wi-Fi router, find the DNS setting and set it to that
+  address.
+- If AdGuard Home is already running, tap **Point the robot here**. If
+  AdGuard Home asks you to sign in, the page shows the rules to add there.
+- If another DNS server is already running, the page shows the rules to add
+  on that server.
+
+Some robots ignore the DNS setting from the router and still try the
+internet. Blocking the robot from the internet stops that.
 
 ## After setup
 
-Open the vacuum in Home Assistant for day-to-day cleaning. Open **Cloudless Map**
-in the sidebar to edit rooms, restricted areas, schedules, and history.
+Open the vacuum in Home Assistant for everyday cleaning. Open **Cloudless Map**
+in the sidebar to clean a room, rename rooms, draw keep-out areas, and edit
+schedules.
+
+On the map:
+
+- **Keep out** marks a place the robot should avoid
+- **Don't mop** marks a place the robot should vacuum, but not mop
+- **Wall** draws a line the robot should not cross
+- Tap a room to rename it, clean it, split it, or merge it with another room
 
 ## Apple Home
 
-1. Enable the HomeKit Bridge.
-2. Include `vacuum.dreame`.
+1. Turn on the HomeKit Bridge in Home Assistant.
+2. Include the Cloudless Bots vacuum.
 3. Pair the bridge in Apple Home.
 
 Siri can then start, stop, or dock the vacuum.
 
+## If something is stuck
+
+- Leave the Cloudless Bots App running.
+- Open the App setup page and do the highlighted step.
+- After a Home Assistant restart, wait a minute, then open the setup page again.
+- If the robot never connects, check the network step, block the robot from
+  the internet, and turn the robot off and on.
+
 ## Manual install
 
-Use this path when Home Assistant Apps are unavailable.
+Use this only if Home Assistant Apps are not available.
 
 1. Copy this repository to the Home Assistant machine.
 2. Install and start the service:
@@ -80,22 +101,23 @@ Use this path when Home Assistant Apps are unavailable.
 sudo ./deploy/install.sh
 ```
 
-3. Point DNS for the robot at that machine.
-4. Block the robot from the internet, while leaving LAN access open.
-5. Restart the robot.
+3. Point the robot at that machine, as the setup page describes.
+4. Block the robot from the internet. Leave home Wi-Fi on.
+5. Turn the robot off and on.
 6. In Home Assistant, add the **Cloudless Bots** integration.
-   Use host `127.0.0.1` if Home Assistant and this service share a host network.
+   Leave the address as `127.0.0.1` if Home Assistant and this service are
+   on the same machine.
 7. Add `deploy/homekit.yaml` to `configuration.yaml`, restart Home Assistant,
    and pair the HomeKit Bridge in Apple Home.
 
-## Check that it is alive
+## Check that it is running
 
 ```bash
 curl http://127.0.0.1:8787/health
 curl http://127.0.0.1:8787/status
 ```
 
-`online: true` means the robot has connected to the local broker.
+`online: true` means the robot has connected.
 The map appears at `/map.png` after the robot uploads one.
 
 ## Tests
@@ -118,7 +140,7 @@ Assistant still needs enough storage and RAM. A thin client with 2 GB RAM and
 
 ## Privacy
 
-The robot stays on the local network. Maps, history, and device details stay
+The robot stays on your home network. Maps, history, and device details stay
 on the Home Assistant machine.
 
 ## License

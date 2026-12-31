@@ -1,15 +1,15 @@
 set_restricted_zones:
-  name: Set restricted zones
-  description: Replace virtual walls, no-go zones, and no-mop zones on the saved map.
+  name: Set keep-out areas
+  description: Replace walls, keep-out areas, and don't-mop areas on the saved map.
   fields:
     walls:
-      description: Virtual walls as [x1, y1, x2, y2] in millimetres.
+      description: Walls as [x1, y1, x2, y2] in millimetres.
       example: [[-768, -520, -36, -520]]
     zones:
-      description: No-go rectangles as [x1, y1, x2, y2] in millimetres.
+      description: Keep-out rectangles as [x1, y1, x2, y2] in millimetres.
       example: [[-400, -200, -100, 100]]
     no_mops:
-      description: No-mop rectangles as [x1, y1, x2, y2] in millimetres.
+      description: Don't-mop rectangles as [x1, y1, x2, y2] in millimetres.
       example: []
 
 merge_rooms:
@@ -18,7 +18,7 @@ merge_rooms:
   fields:
     rooms:
       required: true
-      description: Two room IDs to merge.
+      description: Two rooms to merge.
       example: [1, 2]
 
 split_room:
@@ -27,7 +27,7 @@ split_room:
   fields:
     room:
       required: true
-      description: Room ID to split.
+      description: Room to split.
       example: 4
     line:
       required: true
@@ -36,7 +36,7 @@ split_room:
 
 rename_room:
   name: Rename room
-  description: Set a custom room name, or a room type when name is empty.
+  description: Give a room a custom name.
   fields:
     room:
       required: true
@@ -44,7 +44,7 @@ rename_room:
     name:
       example: Hallway
     type:
-      description: Dreame room type used when no custom name is given.
+      description: Room type used when no custom name is given.
       example: 8
 
 save_schedule:
@@ -52,19 +52,19 @@ save_schedule:
   description: Create or update a cleaning schedule.
   fields:
     id:
-      description: Existing schedule ID. Omit to create a new task.
+      description: Existing schedule. Leave empty to create a new one.
     enabled:
       example: true
     time:
       required: true
       example: "09:00"
     repeats:
-      description: Seven-day mask starting on Sunday.
+      description: Seven days starting on Sunday. 1 means clean that day.
       example: "1111111"
     once:
       example: false
     rooms:
-      description: Optional room IDs. Empty means the whole map.
+      description: Rooms to clean. Leave empty for the whole home.
       example: [1, 5]
     suction_level:
       example: 3
@@ -73,7 +73,7 @@ save_schedule:
 
 delete_schedule:
   name: Delete schedule
-  description: Delete a cleaning schedule by ID.
+  description: Delete a cleaning schedule.
   fields:
     id:
       required: true

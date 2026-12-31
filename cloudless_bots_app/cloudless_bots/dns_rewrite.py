@@ -22,7 +22,7 @@ ADGUARD_REWRITES = (
     "*.iot.dreame.life",
     "iot.dreame.life",
 )
-NO_ADGUARD = "Port 53 is already in use. Add the Dreame DNS rules on that DNS server."
+NO_ADGUARD = "Another DNS server is already running on this machine. Add the rules below on that server."
 
 
 def dns_rewrite_status(advertise: str, dns_enabled: bool) -> dict[str, Any]:
@@ -34,14 +34,14 @@ def dns_rewrite_status(advertise: str, dns_enabled: bool) -> dict[str, Any]:
             needed=True,
             provider="adguard" if probe in {"ok", "login"} else "",
             applied=True,
-            detail=f"{DREAME_HOST} already resolves to {advertise}.",
+            detail="The robot can already find Home Assistant.",
         )
     if probe == "ok":
         return _status(
             needed=True,
             provider="adguard",
             can_apply=True,
-            detail="AdGuard Home is using port 53. Add the Dreame DNS rules to it.",
+            detail="AdGuard Home is running. Tap Point the robot here so the robot can find Home Assistant.",
         )
     if probe == "login":
         return _status(
@@ -49,7 +49,7 @@ def dns_rewrite_status(advertise: str, dns_enabled: bool) -> dict[str, Any]:
             provider="adguard",
             needs_login=True,
             instructions=adguard_login_instructions(advertise),
-            detail="AdGuard Home requires a login. Add the Dreame DNS rewrites in AdGuard Home.",
+            detail="AdGuard Home needs you to sign in. Add the rules below in AdGuard Home.",
         )
     return _status(
         needed=True,
@@ -60,15 +60,15 @@ def dns_rewrite_status(advertise: str, dns_enabled: bool) -> dict[str, Any]:
 
 def apply_dns_rewrite(advertise: str) -> dict[str, Any]:
     if not advertise:
-        return {"ok": False, "reason": "Home Assistant address is missing."}
+        return {"ok": False, "reason": "The Home Assistant address is missing."}
     status = dns_rewrite_status(advertise, dns_enabled=False)
     if status.get("applied"):
-        return {"ok": True, "reason": status.get("detail") or "Dreame DNS rules are already in place.", "status": status}
+        return {"ok": True, "reason": status.get("detail") or "The robot can already find Home Assistant.", "status": status}
     if status.get("needs_login"):
         return {
             "ok": False,
             "needs_login": True,
-            "reason": status.get("detail") or "AdGuard Home requires a login.",
+            "reason": status.get("detail") or "AdGuard Home needs you to sign in.",
             "instructions": status.get("instructions") or adguard_login_instructions(advertise),
             "status": status,
         }
@@ -86,7 +86,7 @@ def apply_dns_rewrite(advertise: str) -> dict[str, Any]:
         return {
             "ok": False,
             "needs_login": True,
-            "reason": "AdGuard Home requires a login.",
+            "reason": "AdGuard Home needs you to sign in.",
             "instructions": instructions,
         }
     except Exception as exc:
@@ -96,19 +96,19 @@ def apply_dns_rewrite(advertise: str) -> dict[str, Any]:
     if _wait_for_answer(advertise):
         return {
             "ok": True,
-            "reason": f"{DREAME_HOST} now resolves to {advertise}.",
+            "reason": "The robot can now find Home Assistant.",
             "status": dns_rewrite_status(advertise, dns_enabled=False),
         }
     return {
         "ok": False,
-        "reason": "The DNS rules were saved, but this machine does not yet resolve the Dreame hostname to the Home Assistant address.",
+        "reason": "The change was saved, but the robot still cannot find Home Assistant yet. Wait a moment and try again.",
         "status": dns_rewrite_status(advertise, dns_enabled=False),
     }
 
 
 def adguard_login_instructions(advertise: str) -> str:
     lines = [
-        "Open AdGuard Home, go to Filters → DNS rewrites, and add:",
+        "Open AdGuard Home, go to Filters → DNS rewrites, and add these rules so the robot finds Home Assistant:",
         *[f"{name} → {advertise}" for name in ADGUARD_REWRITES],
     ]
     return "\n".join(lines)
@@ -116,7 +116,7 @@ def adguard_login_instructions(advertise: str) -> str:
 
 def generic_dns_instructions(advertise: str) -> str:
     lines = [
-        "Add these Dreame DNS rules on the DNS server that already uses port 53:",
+        "Add these rules on the DNS server that is already running, so the robot finds Home Assistant:",
         *[f"{name} → {advertise}" for name in ADGUARD_REWRITES],
     ]
     return "\n".join(lines)

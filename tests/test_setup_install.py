@@ -42,6 +42,7 @@ from cloudless_bots.setup import (
     SetupServer,
     _dns_a_answer,
     _dns_check,
+    _guide,
     _integration_check,
     _next_step,
     _skip_name,
@@ -71,10 +72,12 @@ class HaInstallTests(unittest.TestCase):
 
             missing = install_integration(Path(tmp), Path(tmp) / "no-src")
             self.assertFalse(missing["installed"])
+            self.assertIn("missing from the App", missing["reason"])
             none = install_integration(None, ROOT / "custom_components" / "cloudless_bots")
             with patch("cloudless_bots.ha_install.find_ha_config", return_value=None):
                 none = install_integration()
             self.assertFalse(none["available"])
+            self.assertIn("Open this page from the Cloudless Bots App", none["reason"])
 
             first = install_integration(Path(tmp), ROOT / "custom_components" / "cloudless_bots")
             self.assertTrue(first["updated"])
@@ -142,13 +145,14 @@ class HaInstallTests(unittest.TestCase):
                 return_value={"installed": True, "configured": False},
             ), patch("cloudless_bots.ha_install._ha_request", side_effect=RuntimeError("nope")):
                 result = ensure_config_entry()
-            self.assertIn("Could not start", result["reason"])
+            self.assertIn("could not finish setup", result["reason"])
+            self.assertNotIn("nope", result["reason"])
             with patch(
                 "cloudless_bots.ha_install.integration_status",
                 return_value={"installed": True, "configured": False},
             ), patch("cloudless_bots.ha_install._ha_request", return_value=["bad"]):
                 result = ensure_config_entry()
-            self.assertIn("unexpected", result["reason"])
+            self.assertIn("could not finish setup", result["reason"])
             with patch(
                 "cloudless_bots.ha_install.integration_status",
                 return_value={"installed": True, "configured": False},
@@ -162,7 +166,7 @@ class HaInstallTests(unittest.TestCase):
                 return_value={"installed": True, "configured": False},
             ), patch("cloudless_bots.ha_install._ha_request", return_value={"type": "form"}):
                 result = ensure_config_entry()
-            self.assertIn("did not start", result["reason"])
+            self.assertIn("could not finish setup", result["reason"])
 
             def finish_fail(method, path, body=None):
                 if path.endswith("/flow"):
@@ -174,7 +178,8 @@ class HaInstallTests(unittest.TestCase):
                 return_value={"installed": True, "configured": False},
             ), patch("cloudless_bots.ha_install._ha_request", side_effect=finish_fail):
                 result = ensure_config_entry()
-            self.assertIn("Could not finish", result["reason"])
+            self.assertIn("could not finish setup", result["reason"])
+            self.assertNotIn("finish", result["reason"].replace("could not finish setup", ""))
 
             def finish_other(method, path, body=None):
                 if path.endswith("/flow"):
@@ -186,7 +191,7 @@ class HaInstallTests(unittest.TestCase):
                 return_value={"installed": True, "configured": False},
             ), patch("cloudless_bots.ha_install._ha_request", side_effect=finish_other):
                 result = ensure_config_entry()
-            self.assertIn("did not create", result["reason"])
+            self.assertIn("could not finish setup", result["reason"])
 
             def finish_abort(method, path, body=None):
                 if path.endswith("/flow"):
@@ -416,41 +421,64 @@ class SetupTests(unittest.TestCase):
         checks = [
             {"id": "service", "ok": False},
             {"id": "broker", "ok": True},
+            {"id": "uploads", "ok": True},
             {"id": "dns", "ok": False},
             {"id": "robot", "ok": False},
             {"id": "integration", "ok": False, "detail": "need ha"},
             {"id": "map", "ok": False},
         ]
-        self.assertIn("finish starting", _next_step(checks, {}, True, "1.1.1.1"))
+        self.assertIn("finishes starting", _next_step(checks, {}, True, "1.1.1.1"))
         checks[0]["ok"] = True
         self.assertIn("Restart Home Assistant", _next_step(checks, {"installed": True, "configured": False}, True, "1.1.1.1"))
+        checks[5]["ok"] = True
         self.assertIn(
-            "AdGuard Home",
+            "Point the robot here",
             _next_step(checks, {"installed": True, "configured": True}, False, "1.1.1.1", {"can_apply": True}),
         )
         self.assertIn(
-            "rewrites",
+            "sign in",
             _next_step(checks, {"installed": True, "configured": True}, False, "1.1.1.1", {"needs_login": True}),
         )
         self.assertIn(
             "DNS server",
             _next_step(checks, {"installed": True, "configured": True}, False, "1.1.1.1", {"instructions": "add"}),
         )
-        self.assertIn("router DNS", _next_step(checks, {"installed": True, "configured": True}, True, "1.1.1.1"))
-        self.assertIn("Point Dreame DNS", _next_step(checks, {"installed": True, "configured": True}, False, "1.1.1.1"))
-        checks[2]["ok"] = True
-        self.assertIn("Restart the robot", _next_step(checks, {"configured": True}, True, "1.1.1.1"))
+        self.assertIn("Wi-Fi router", _next_step(checks, {"installed": True, "configured": True}, True, "1.1.1.1"))
+        self.assertIn("point the robot names", _next_step(checks, {"installed": True, "configured": True}, False, "1.1.1.1"))
         checks[3]["ok"] = True
-        self.assertEqual(_next_step(checks, {"configured": True}, True, "1.1.1.1"), "need ha")
+        checks[5]["ok"] = False
+        self.assertEqual(_next_step(checks, {"configured": False}, True, "1.1.1.1"), "need ha")
+        checks[5]["ok"] = True
+        self.assertIn("Turn the robot off and on", _next_step(checks, {"configured": True}, True, "1.1.1.1"))
         checks[4]["ok"] = True
         self.assertIn("map will appear", _next_step(checks, {"configured": True}, True, "1.1.1.1"))
-        checks[5]["ok"] = True
-        self.assertIn("Setup is complete", _next_step(checks, {"configured": True}, True, "1.1.1.1"))
+        checks[6]["ok"] = True
+        self.assertIn("You're all set", _next_step(checks, {"configured": True}, True, "1.1.1.1"))
+
+        guide = _guide(checks)
+        self.assertEqual([item["id"] for item in guide], ["start", "ha", "network", "robot", "map"])
+        self.assertTrue(all(item["done"] for item in guide))
+        self.assertFalse(any(item["current"] for item in guide))
+        waiting = _guide(
+            [
+                {"id": "service", "ok": True},
+                {"id": "broker", "ok": True},
+                {"id": "uploads", "ok": True},
+                {"id": "dns", "ok": False},
+                {"id": "robot", "ok": False},
+                {"id": "integration", "ok": True},
+                {"id": "map", "ok": False},
+            ]
+        )
+        self.assertTrue(waiting[0]["done"])
+        self.assertTrue(waiting[1]["done"])
+        self.assertTrue(waiting[2]["current"])
+        self.assertFalse(waiting[3]["current"])
 
         self.assertTrue(_integration_check({"configured": True})["ok"])
         self.assertIn("Restart", _integration_check({"installed": True, "reason": "Restart now"})["detail"])
         self.assertIn("Finishing", _integration_check({"installed": True})["detail"])
-        self.assertIn("installing", _integration_check({"available": True})["detail"])
+        self.assertIn("being added", _integration_check({"available": True})["detail"])
         self.assertIn("Open this page", _integration_check({})["detail"])
 
         online = _dns_check("1.1.1.1", False, 53, "", robot_online=True)
@@ -459,11 +487,15 @@ class SetupTests(unittest.TestCase):
             "cloudless_bots.setup.resolve_system", return_value="8.8.8.8"
         ):
             detail = _dns_check("1.1.1.1", True, 53, "")
-        self.assertIn("Point the robot DNS", detail["detail"])
+        self.assertFalse(detail["ok"])
+        self.assertIn("Wi-Fi router", detail["detail"])
         with patch("cloudless_bots.setup.query_a", return_value="1.1.1.1"), patch(
             "cloudless_bots.setup.resolve_system", return_value=None
         ):
             self.assertTrue(_dns_check("1.1.1.1", False, 53, "")["ok"])
+            waiting = _dns_check("1.1.1.1", True, 53, "")
+            self.assertFalse(waiting["ok"])
+            self.assertIn("Wi-Fi router", waiting["detail"])
         with patch("cloudless_bots.setup.query_a", return_value=None), patch(
             "cloudless_bots.setup.resolve_system", return_value="9.9.9.9"
         ):
@@ -472,9 +504,10 @@ class SetupTests(unittest.TestCase):
             detail = _dns_check("1.1.1.1", False, 53, "note here")
             self.assertIn("note here", detail["detail"])
             detail = _dns_check("1.1.1.1", True, 53, "")
-            self.assertIn("Set the robot DNS", detail["detail"])
+            self.assertIn("Wi-Fi router", detail["detail"])
             detail = _dns_check("1.1.1.1", False, 53, "")
-            self.assertIn("currently resolves", detail["detail"])
+            self.assertNotIn("currently looks up", detail["detail"])
+            self.assertIn("1.1.1.1", detail["detail"])
 
         config = {
             "advertise_host": "127.0.0.1",
@@ -498,6 +531,10 @@ class SetupTests(unittest.TestCase):
         ):
             status = build_setup_status(config, store, None)
         self.assertTrue(status["ha"]["configured"])
+        self.assertFalse(status["show_address"])
+        service = next(item for item in status["checks"] if item["id"] == "service")
+        self.assertFalse(service["ok"])
+        self.assertIn("still starting", service["detail"])
 
         with patch(
             "cloudless_bots.setup.integration_status",
@@ -508,6 +545,26 @@ class SetupTests(unittest.TestCase):
         ):
             status = build_setup_status(config, store, MapStore(Path(tempfile.mkdtemp())))
         self.assertEqual(status["ha"]["reason"], "still waiting")
+        self.assertFalse(status["show_address"])
+
+        with patch("cloudless_bots.setup._api_ok", return_value=True), patch(
+            "cloudless_bots.setup._tcp_open", return_value=True
+        ), patch("cloudless_bots.setup.query_a", return_value=None), patch(
+            "cloudless_bots.setup.resolve_system", return_value=None
+        ), patch(
+            "cloudless_bots.setup.integration_status",
+            return_value={"available": True, "installed": True, "configured": True, "reason": ""},
+        ), patch(
+            "cloudless_bots.setup.dns_rewrite_status",
+            return_value={"needed": False, "can_apply": False, "applied": False, "needs_login": False, "instructions": "", "detail": ""},
+        ):
+            status = build_setup_status(
+                {**config, "dns_enabled": True, "advertise_host": "192.168.1.50"},
+                store,
+                None,
+            )
+        self.assertTrue(status["show_address"])
+        self.assertIn("Wi-Fi router", status["next_step"])
 
         setup_port = free_port()
         with patch("cloudless_bots.setup._allowed_clients", return_value=set()):
@@ -530,7 +587,12 @@ class SetupTests(unittest.TestCase):
             server.start()
             try:
                 with urlopen(f"http://127.0.0.1:{setup_port}/setup", timeout=3) as response:
-                    self.assertIn("Cloudless Bots setup", response.read().decode())
+                    page = response.read().decode()
+                    self.assertIn("Set up your robot", page)
+                    self.assertIn("What to do now", page)
+                    self.assertIn("Point the robot here", page)
+                    self.assertIn("block the robot from the internet", page)
+                    self.assertNotIn("this page can add the DNS rules", page)
                 with urlopen(f"http://127.0.0.1:{setup_port}/index.html", timeout=3) as response:
                     self.assertEqual(response.status, 200)
                 with urlopen(f"http://127.0.0.1:{setup_port}/health", timeout=3) as response:

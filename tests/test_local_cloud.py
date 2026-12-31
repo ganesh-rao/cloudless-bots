@@ -401,17 +401,19 @@ class SetupAppTests(unittest.TestCase):
         try:
             with urlopen(f"http://127.0.0.1:{port}/", timeout=3) as response:
                 page = response.read().decode("utf-8")
-            self.assertIn("Cloudless Bots setup", page)
+            self.assertIn("Set up your robot", page)
             self.assertIn("setup/status", page)
-            self.assertIn("Add Dreame DNS rules", page)
-            self.assertIn("Network notes", page)
-            self.assertIn("AdGuard Home", page)
-            self.assertIn("If another DNS server already uses port 53", page)
+            self.assertIn("Point the robot here", page)
+            self.assertIn("What to do now", page)
+            self.assertIn("block the robot from the internet", page)
+            self.assertNotIn("this page can add the DNS rules", page)
             self.assertNotIn("Dnsmasq", page)
             with urlopen(f"http://127.0.0.1:{port}/setup/status", timeout=5) as response:
                 payload = json.loads(response.read().decode("utf-8"))
             self.assertIn("checks", payload)
             self.assertIn("next_step", payload)
+            self.assertIn("guide", payload)
+            self.assertIn("show_address", payload)
             self.assertIn("robot", payload)
             self.assertIn("dns_rewrite", payload)
             self.assertNotIn("did", payload)
@@ -428,7 +430,7 @@ class SetupAppTests(unittest.TestCase):
         self.assertTrue(status["needed"])
         self.assertFalse(status["can_apply"])
         self.assertEqual(status["provider"], "")
-        self.assertIn("Port 53 is already in use", status["detail"])
+        self.assertIn("already running", status["detail"])
         self.assertIn("*.dreame.tech", status["instructions"])
         self.assertIn("192.168.1.50", status["instructions"])
         self.assertNotIn("Dnsmasq", status["detail"])
@@ -461,6 +463,7 @@ class SetupAppTests(unittest.TestCase):
         ):
             status = dns_rewrite_status("192.168.1.50", dns_enabled=False)
             self.assertTrue(status["can_apply"])
+            self.assertIn("Point the robot here", status["detail"])
             result = apply_dns_rewrite("192.168.1.50")
         self.assertTrue(result["ok"])
         domains = {item["domain"] for item in added}
@@ -479,6 +482,18 @@ class SetupAppTests(unittest.TestCase):
         self.assertIn("*.dreame.tech", status["instructions"])
         self.assertTrue(result["needs_login"])
         self.assertIn("Filters", result["instructions"])
+
+    def test_map_panel_uses_plain_language(self) -> None:
+        panel = (ROOT / "custom_components" / "cloudless_bots" / "frontend" / "cloudless-map-panel.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("Keep out", panel)
+        self.assertIn("Don't mop", panel)
+        self.assertIn("The map is not ready yet", panel)
+        self.assertNotIn("Press Escape", panel)
+        self.assertIn("Not connected", panel)
+        self.assertIn("No cleans recorded here yet", panel)
+        self.assertIn("Cleaning totals appear after the robot connects", panel)
 
     def test_query_a_reads_local_answer(self) -> None:
         from cloudless_bots.dns import DnsServer

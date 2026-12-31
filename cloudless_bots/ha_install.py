@@ -45,7 +45,7 @@ def install_integration(
             "available": False,
             "installed": False,
             "updated": False,
-            "reason": "Home Assistant config folder was not found.",
+            "reason": "Open this page from the Cloudless Bots App.",
         }
     if not src.is_dir():
         return {
@@ -78,7 +78,7 @@ def integration_status(ha_config: Path | None = None) -> dict[str, Any]:
             "installed": False,
             "loaded": False,
             "configured": False,
-            "reason": "Home Assistant config folder was not found.",
+            "reason": "Open this page from the Cloudless Bots App.",
         }
     manifest = config / "custom_components" / "cloudless_bots" / "manifest.json"
     installed = manifest.is_file()
@@ -86,7 +86,7 @@ def integration_status(ha_config: Path | None = None) -> dict[str, Any]:
     configured = _entry_configured()
     reason = ""
     if installed and not configured and loaded is False:
-        reason = "Restart Home Assistant once so it can load Cloudless Bots."
+        reason = "Restart Home Assistant once, then come back to this page."
     return {
         "available": True,
         "installed": installed,
@@ -99,13 +99,21 @@ def integration_status(ha_config: Path | None = None) -> dict[str, Any]:
 def ensure_config_entry(host: str = "127.0.0.1", port: int = 8787) -> dict[str, Any]:
     status = integration_status()
     if not status.get("installed"):
-        return {"attempted": False, "configured": False, "reason": status.get("reason") or "Integration is not installed."}
+        return {
+            "attempted": False,
+            "configured": False,
+            "reason": status.get("reason") or "Cloudless Bots is still being added to Home Assistant.",
+        }
     if status.get("configured"):
         return {"attempted": False, "configured": True, "reason": ""}
 
     token = os.environ.get("SUPERVISOR_TOKEN")
     if not token:
-        return {"attempted": False, "configured": False, "reason": "Home Assistant API is not available."}
+        return {
+            "attempted": False,
+            "configured": False,
+            "reason": "Home Assistant is not ready yet. Wait a moment, then come back.",
+        }
 
     try:
         flow = _ha_request("POST", "/config/config_entries/flow", {"handler": "cloudless_bots", "show_advanced_options": False})
@@ -115,17 +123,29 @@ def ensure_config_entry(host: str = "127.0.0.1", port: int = 8787) -> dict[str, 
             return {
                 "attempted": True,
                 "configured": False,
-                "reason": "Restart Home Assistant once so it can load Cloudless Bots.",
+                "reason": "Restart Home Assistant once, then come back to this page.",
             }
-        return {"attempted": True, "configured": False, "reason": f"Could not start Cloudless Bots setup: {exc}"}
+        return {
+            "attempted": True,
+            "configured": False,
+            "reason": "Home Assistant could not finish setup. Restart Home Assistant, then come back to this page.",
+        }
 
     if not isinstance(flow, dict):
-        return {"attempted": True, "configured": False, "reason": "Home Assistant returned an unexpected setup response."}
+        return {
+            "attempted": True,
+            "configured": False,
+            "reason": "Home Assistant could not finish setup. Restart Home Assistant, then come back to this page.",
+        }
     if flow.get("type") == "abort" and flow.get("reason") == "already_configured":
         return {"attempted": True, "configured": True, "reason": ""}
     flow_id = flow.get("flow_id")
     if not flow_id:
-        return {"attempted": True, "configured": False, "reason": "Home Assistant did not start the Cloudless Bots setup flow."}
+        return {
+            "attempted": True,
+            "configured": False,
+            "reason": "Home Assistant could not finish setup. Restart Home Assistant, then come back to this page.",
+        }
 
     try:
         result = _ha_request(
@@ -134,11 +154,19 @@ def ensure_config_entry(host: str = "127.0.0.1", port: int = 8787) -> dict[str, 
             {"host": host, "port": port},
         )
     except Exception as exc:
-        return {"attempted": True, "configured": False, "reason": f"Could not finish Cloudless Bots setup: {exc}"}
+        return {
+            "attempted": True,
+            "configured": False,
+            "reason": "Home Assistant could not finish setup. Restart Home Assistant, then come back to this page.",
+        }
 
     if isinstance(result, dict) and result.get("type") in {"create_entry", "abort"}:
         return {"attempted": True, "configured": True, "reason": ""}
-    return {"attempted": True, "configured": False, "reason": "Home Assistant did not create the Cloudless Bots entry."}
+    return {
+        "attempted": True,
+        "configured": False,
+        "reason": "Home Assistant could not finish setup. Restart Home Assistant, then come back to this page.",
+    }
 
 
 def restart_home_assistant() -> dict[str, Any]:

@@ -146,30 +146,51 @@ def build_setup_status(
             ha["reason"] = finished["reason"]
 
     rewrite = dns_rewrite_status(advertise, dns_enabled)
+    service_ok = _api_ok(api_port)
+    broker_ok = _tcp_open("127.0.0.1", mqtt_port)
+    uploads_ok = _tcp_open("127.0.0.1", upload_port)
     checks = [
-        _check("service", "Local service", _api_ok(api_port), "The local Cloudless Bots service is running."),
-        _check("broker", "Robot connection port", _tcp_open("127.0.0.1", mqtt_port), "The robot can reach the local broker."),
-        _check("uploads", "Map upload port", _tcp_open("127.0.0.1", upload_port), "The robot can upload maps to this machine."),
+        _check(
+            "service",
+            "Cloudless Bots is running",
+            service_ok,
+            "Cloudless Bots is ready." if service_ok else "Cloudless Bots is still starting.",
+        ),
+        _check(
+            "broker",
+            "Robot connection",
+            broker_ok,
+            "The robot can connect to Home Assistant." if broker_ok else "The robot connection is still starting.",
+        ),
+        _check(
+            "uploads",
+            "Map uploads",
+            uploads_ok,
+            "The robot can send its map here." if uploads_ok else "Map uploads are still starting.",
+        ),
         _dns_check(advertise, dns_enabled, dns_port, dns_note, bool(snapshot.get("online")), rewrite),
         _check(
             "robot",
             "Robot connected",
             bool(snapshot.get("online")),
-            "The robot is talking to this Home Assistant machine."
+            "The robot is talking to Home Assistant."
             if snapshot.get("online")
-            else "Restart the robot after DNS is pointing here.",
+            else "Turn the robot off and on after the network step is done.",
         ),
         _check(
             "map",
-            "Map uploaded",
+            "Map ready",
             bool(map_info.get("available")),
-            "A map is available for Home Assistant."
+            "Home Assistant has a map of your home."
             if map_info.get("available")
             else "The map appears after the robot connects and uploads one.",
         ),
         _integration_check(ha),
     ]
     ready = all(item["ok"] for item in checks if item["id"] != "map") and bool(snapshot.get("online"))
+    dns_ok = next(item["ok"] for item in checks if item["id"] == "dns")
+    starting = not (service_ok and broker_ok and uploads_ok)
+    ha_ready = bool(next(item["ok"] for item in checks if item["id"] == "integration"))
     return {
         "ready": ready,
         "advertise_host": advertise,
@@ -187,6 +208,8 @@ def build_setup_status(
         "map_available": bool(map_info.get("available")),
         "ha": ha,
         "next_step": _next_step(checks, ha, dns_enabled, advertise, rewrite),
+        "guide": _guide(checks),
+        "show_address": bool(advertise) and ha_ready and not dns_ok and not starting,
         "checks": checks,
         "can_restart_ha": bool(os.environ.get("SUPERVISOR_TOKEN")),
     }
@@ -241,44 +264,46 @@ def _dns_check(
         app_answer == advertise or local_answer == advertise or system_answer == advertise
     )
     if robot_online:
-        return _check("dns", "Dreame DNS", True, "The robot is connected, so DNS is already steering it here.")
+        return _check("dns", "Robot can find Home Assistant", True, "The robot is connected, so it already knows where to go.")
     if dns_enabled and app_answer == advertise:
-        detail = f"This App answers {DREAME_HOST} with {advertise}."
-        if system_answer and system_answer != advertise:
-            detail += " Point the robot DNS at this machine so the robot uses that answer."
-        return _check("dns", "Dreame DNS", True, detail)
+        if system_answer == advertise:
+            return _check("dns", "Robot can find Home Assistant", True, "The robot can already find Home Assistant.")
+        return _check(
+            "dns",
+            "Robot can find Home Assistant",
+            False,
+            f"On your Wi-Fi router, set DNS to {advertise}.",
+        )
     if local_answer == advertise or system_answer == advertise:
-        return _check("dns", "Dreame DNS", True, f"{DREAME_HOST} already resolves to {advertise}.")
+        return _check("dns", "Robot can find Home Assistant", True, "The robot can already find Home Assistant.")
     if rewrite.get("detail"):
         detail = str(rewrite["detail"])
     elif dns_note:
         detail = dns_note
     elif dns_enabled:
-        detail = f"Set the robot DNS to {advertise}, then restart the robot."
+        detail = f"On your Wi-Fi router, set DNS to {advertise}, then turn the robot off and on."
     else:
-        detail = f"Point Dreame DNS names at {advertise}."
-    if system_answer:
-        detail += f" This machine currently resolves {DREAME_HOST} to {system_answer}."
-    return _check("dns", "Dreame DNS", robot_dns_ok, detail)
+        detail = f"On your DNS server, point the robot names at {advertise}."
+    return _check("dns", "Robot can find Home Assistant", robot_dns_ok, detail)
 
 
 def _integration_check(ha: dict[str, Any]) -> dict[str, Any]:
     if ha.get("configured"):
-        return _check("integration", "Home Assistant integration", True, "Cloudless Bots is set up in Home Assistant.")
+        return _check("integration", "Home Assistant", True, "Home Assistant is connected to Cloudless Bots.")
     if ha.get("installed"):
         return _check(
             "integration",
-            "Home Assistant integration",
+            "Home Assistant",
             False,
-            ha.get("reason") or "Finishing Cloudless Bots setup in Home Assistant.",
+            ha.get("reason") or "Finishing the Home Assistant connection.",
         )
     if ha.get("available"):
-        return _check("integration", "Home Assistant integration", False, "The App is installing Cloudless Bots into Home Assistant.")
+        return _check("integration", "Home Assistant", False, "Cloudless Bots is being added to Home Assistant.")
     return _check(
         "integration",
-        "Home Assistant integration",
+        "Home Assistant",
         False,
-        "Open this page from the Cloudless Bots App so it can install the integration.",
+        "Open this page from the Cloudless Bots App so Home Assistant can finish setup.",
     )
 
 
@@ -292,26 +317,55 @@ def _next_step(
     rewrite = rewrite or {}
     by_id = {item["id"]: item for item in checks}
     if not by_id["service"]["ok"] or not by_id["broker"]["ok"]:
-        return "Wait for the Cloudless Bots App to finish starting."
+        return "Wait a moment while Cloudless Bots finishes starting."
     if ha.get("installed") and not ha.get("configured"):
-        return ha.get("reason") or "Restart Home Assistant once. Then come back to this page."
-    if not by_id["dns"]["ok"]:
-        if rewrite.get("can_apply"):
-            return "Add the Dreame DNS rules to AdGuard Home."
-        if rewrite.get("needs_login"):
-            return "Add the Dreame DNS rewrites in AdGuard Home."
-        if rewrite.get("instructions"):
-            return "Add the Dreame DNS rules on the DNS server."
-        if dns_enabled:
-            return f"Set your router DNS server to {advertise}, block the robot from the internet, then restart the robot."
-        return f"Point Dreame DNS names at {advertise}, block the robot from the internet, then restart the robot."
-    if not by_id["robot"]["ok"]:
-        return "Restart the robot and wait for it to connect."
+        return ha.get("reason") or "Restart Home Assistant once, then come back to this page."
     if not by_id["integration"]["ok"]:
         return by_id["integration"]["detail"]
+    if not by_id["dns"]["ok"]:
+        if rewrite.get("can_apply"):
+            return "Tap Point the robot here. That lets the robot find Home Assistant."
+        if rewrite.get("needs_login"):
+            return "AdGuard Home needs you to sign in. Add the rules shown below."
+        if rewrite.get("instructions"):
+            return "Add the rules shown below on the DNS server this network already uses."
+        if dns_enabled:
+            return (
+                f"On your Wi-Fi router, set DNS to {advertise}. "
+                "Then block the robot from the internet, and turn the robot off and on."
+            )
+        return (
+            f"On your DNS server, point the robot names at {advertise}. "
+            "Then block the robot from the internet, and turn the robot off and on."
+        )
+    if not by_id["robot"]["ok"]:
+        return "Turn the robot off and on, then wait for it to connect."
     if not by_id["map"]["ok"]:
-        return "The robot is connected. The map will appear after the first upload."
-    return "Setup is complete. Open the vacuum entity and the Cloudless Map panel."
+        return "The robot is connected. The map will appear after it uploads one."
+    return "You're all set. Open the vacuum in Home Assistant, or Cloudless Map in the sidebar."
+
+
+def _guide(checks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    by_id = {item["id"]: item for item in checks}
+    items = [
+        (
+            "start",
+            "Start Cloudless Bots",
+            bool(by_id["service"]["ok"] and by_id["broker"]["ok"] and by_id["uploads"]["ok"]),
+        ),
+        ("ha", "Connect Home Assistant", bool(by_id["integration"]["ok"])),
+        ("network", "Help the robot find Home Assistant", bool(by_id["dns"]["ok"])),
+        ("robot", "Restart the robot", bool(by_id["robot"]["ok"])),
+        ("map", "Wait for the map", bool(by_id["map"]["ok"])),
+    ]
+    current_set = False
+    guide = []
+    for step_id, title, done in items:
+        current = (not done) and (not current_set)
+        if current:
+            current_set = True
+        guide.append({"id": step_id, "title": title, "done": done, "current": current})
+    return guide
 
 
 def _check(check_id: str, label: str, ok: bool, detail: str) -> dict[str, Any]:

@@ -1,7 +1,7 @@
 name: Cloudless Bots
-version: "0.7.1"
+version: "0.7.2"
 slug: cloudless_bots_app
-description: Keep a Dreame robot on your local network and control it from Home Assistant
+description: Control a Dreame robot from Home Assistant on your home network. Open the App after install and follow the setup page.
 arch:
   - aarch64
   - amd64
