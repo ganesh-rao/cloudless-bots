@@ -1,5 +1,5 @@
 name: Cloudless Bots
-version: "0.6.0"
+version: "0.7.0"
 slug: cloudless_bots_app
 description: Keep a Dreame robot on your local network and control it from Home Assistant
 arch:
@@ -18,7 +18,7 @@ boot: auto
 watchdog: tcp://[HOST]:19973
 homeassistant_api: true
 hassio_api: true
-hassio_role: manager
+hassio_role: homeassistant
 map:
   - type: homeassistant_config
     read_only: false

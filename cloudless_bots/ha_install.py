@@ -85,7 +85,7 @@ def integration_status(ha_config: Path | None = None) -> dict[str, Any]:
     loaded = _component_loaded()
     configured = _entry_configured()
     reason = ""
-    if installed and loaded is False:
+    if installed and not configured and loaded is False:
         reason = "Restart Home Assistant once so it can load Cloudless Bots."
     return {
         "available": True,
@@ -102,8 +102,6 @@ def ensure_config_entry(host: str = "127.0.0.1", port: int = 8787) -> dict[str, 
         return {"attempted": False, "configured": False, "reason": status.get("reason") or "Integration is not installed."}
     if status.get("configured"):
         return {"attempted": False, "configured": True, "reason": ""}
-    if status.get("loaded") is False:
-        return {"attempted": False, "configured": False, "reason": status.get("reason") or ""}
 
     token = os.environ.get("SUPERVISOR_TOKEN")
     if not token:
@@ -112,6 +110,13 @@ def ensure_config_entry(host: str = "127.0.0.1", port: int = 8787) -> dict[str, 
     try:
         flow = _ha_request("POST", "/config/config_entries/flow", {"handler": "cloudless_bots", "show_advanced_options": False})
     except Exception as exc:
+        detail = str(exc)
+        if _needs_restart(detail):
+            return {
+                "attempted": True,
+                "configured": False,
+                "reason": "Restart Home Assistant once so it can load Cloudless Bots.",
+            }
         return {"attempted": True, "configured": False, "reason": f"Could not start Cloudless Bots setup: {exc}"}
 
     if not isinstance(flow, dict):
@@ -164,6 +169,11 @@ def _copy_tree(src: Path, dest: Path) -> bool:
             dest_path.write_bytes(data)
             changed = True
     return changed
+
+
+def _needs_restart(detail: str) -> bool:
+    text = detail.lower()
+    return "invalid handler" in text or "unknown handler" in text
 
 
 def _component_loaded() -> bool | None:

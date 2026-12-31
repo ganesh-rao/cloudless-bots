@@ -169,6 +169,13 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 0.92em;
     }
+    .rewrite-actions { margin-top: 14px; }
+    .rewrite-status { color: var(--muted); margin: 10px 0 0; line-height: 1.45; }
+    .instructions {
+      white-space: pre-line;
+      margin: 10px 0 0;
+      color: var(--text);
+    }
     @media (max-width: 720px) {
       .steps { grid-template-columns: 1fr 1fr; }
     }
@@ -200,6 +207,11 @@
       <p class="next" id="next">Checking the local service…</p>
       <div class="robot" id="robot"></div>
       <div class="steps" id="steps"></div>
+      <div class="rewrite-actions">
+        <button id="rewrite" hidden type="button">Add Dreame DNS rules</button>
+      </div>
+      <p class="rewrite-status" id="rewriteStatus" hidden></p>
+      <p class="instructions" id="rewriteHelp" hidden></p>
       <button id="restart" hidden>Restart Home Assistant</button>
     </section>
 
@@ -209,7 +221,7 @@
 
     <section class="card help">
       <strong>Network notes</strong>
-      <p>The robot must resolve Dreame hostnames to the address above. If this App can use port 53, set the router DNS server to that address. If AdGuard or Pi-hole already uses port 53, add a rewrite for <code>*.iot.dreame.tech</code>.</p>
+      <p>The robot must resolve Dreame hostnames to the address above. If this App can use port 53, set the router DNS server to that address. If AdGuard Home already uses port 53, add the Dreame DNS rules from this page. If another DNS server already uses port 53, add the Dreame DNS rules shown on this page.</p>
       <p>Also block the robot from the internet, and leave LAN access open.</p>
     </section>
   </main>
@@ -218,10 +230,14 @@
     const nextEl = document.getElementById("next");
     const checksEl = document.getElementById("checks");
     const restartBtn = document.getElementById("restart");
+    const rewriteBtn = document.getElementById("rewrite");
+    const rewriteStatusEl = document.getElementById("rewriteStatus");
+    const rewriteHelpEl = document.getElementById("rewriteHelp");
     const readyEl = document.getElementById("ready");
     const robotEl = document.getElementById("robot");
     const stepsEl = document.getElementById("steps");
     const copyBtn = document.getElementById("copy");
+    let rewriteBusy = false;
 
     function text(value) {
       return String(value ?? "");
@@ -268,6 +284,17 @@
         robotEl.textContent = "Waiting for the robot to connect.";
       }
       restartBtn.hidden = !(data.can_restart_ha && data.ha && data.ha.installed && data.ha.loaded === false);
+      const rewrite = data.dns_rewrite || {};
+      rewriteBtn.hidden = !rewriteBusy && (!rewrite.can_apply || Boolean(rewrite.applied));
+      rewriteHelpEl.hidden = !rewrite.instructions;
+      rewriteHelpEl.textContent = rewrite.instructions ? text(rewrite.instructions) : "";
+      if (!rewriteBusy && rewrite.applied) {
+        rewriteStatusEl.hidden = false;
+        rewriteStatusEl.textContent = "Dreame DNS rules are in place.";
+      } else if (!rewriteBusy && !rewrite.can_apply && !rewrite.instructions) {
+        rewriteStatusEl.hidden = true;
+        rewriteStatusEl.textContent = "";
+      }
       renderSteps(data.checks || []);
       checksEl.replaceChildren();
       for (const check of data.checks || []) {
@@ -302,6 +329,31 @@
       restartBtn.disabled = true;
       restartBtn.textContent = "Restarting Home Assistant…";
       await fetch("setup/restart-ha", { method: "POST" });
+    });
+
+    rewriteBtn.addEventListener("click", async () => {
+      rewriteBusy = true;
+      rewriteBtn.disabled = true;
+      rewriteBtn.textContent = "Adding Dreame DNS rules…";
+      rewriteStatusEl.hidden = false;
+      rewriteStatusEl.textContent = "Adding Dreame DNS rules…";
+      try {
+        const response = await fetch("setup/dns-rewrite", { method: "POST" });
+        const result = await response.json();
+        if (result.needs_login) {
+          rewriteHelpEl.hidden = false;
+          rewriteHelpEl.textContent = text(result.instructions);
+          rewriteStatusEl.textContent = text(result.reason);
+        } else {
+          rewriteStatusEl.textContent = text(result.reason);
+        }
+      } catch (err) {
+        rewriteStatusEl.textContent = "The Dreame DNS rules could not be added.";
+      }
+      rewriteBusy = false;
+      rewriteBtn.disabled = false;
+      rewriteBtn.textContent = "Add Dreame DNS rules";
+      refresh().catch(() => {});
     });
 
     refresh().catch(() => {

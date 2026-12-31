@@ -12,6 +12,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,7 +22,8 @@ from cloudless_bots import mqtt
 from cloudless_bots.api import ApiServer
 from cloudless_bots.broker import MqttBroker
 from cloudless_bots.dns import _is_dreame_name
-from cloudless_bots.ha_install import install_integration
+from cloudless_bots.dns_rewrite import apply_dns_rewrite, dns_rewrite_status
+from cloudless_bots.ha_install import ensure_config_entry, install_integration
 from cloudless_bots.history import HistoryStore
 from cloudless_bots.maps import MapStore, decode_frame, render_png
 from cloudless_bots.protocol import DreameProtocol
@@ -346,6 +348,35 @@ class SetupAppTests(unittest.TestCase):
             self.assertTrue((Path(tmp) / "custom_components" / "cloudless_bots" / "manifest.json").is_file())
             self.assertFalse((Path(tmp) / "custom_components" / "cloudless_bots" / "__pycache__").exists())
 
+    def test_config_entry_starts_before_component_is_listed(self) -> None:
+        calls: list[tuple[str, str]] = []
+
+        def fake_request(method: str, path: str, body: dict | None = None):
+            calls.append((method, path))
+            if path == "/config/config_entries/flow":
+                return {"type": "form", "flow_id": "flow1"}
+            if path == "/config/config_entries/flow/flow1":
+                return {"type": "create_entry"}
+            raise AssertionError(path)
+
+        with (
+            patch.dict("os.environ", {"SUPERVISOR_TOKEN": "token"}),
+            patch(
+                "cloudless_bots.ha_install.integration_status",
+                return_value={
+                    "available": True,
+                    "installed": True,
+                    "loaded": False,
+                    "configured": False,
+                    "reason": "Restart Home Assistant once so it can load Cloudless Bots.",
+                },
+            ),
+            patch("cloudless_bots.ha_install._ha_request", side_effect=fake_request),
+        ):
+            result = ensure_config_entry()
+        self.assertTrue(result["configured"])
+        self.assertEqual(calls[0], ("POST", "/config/config_entries/flow"))
+
     def test_setup_status_and_page(self) -> None:
         store = StateStore()
         store.mark_online("device_test")
@@ -370,15 +401,82 @@ class SetupAppTests(unittest.TestCase):
                 page = response.read().decode("utf-8")
             self.assertIn("Cloudless Bots setup", page)
             self.assertIn("setup/status", page)
+            self.assertIn("Add Dreame DNS rules", page)
             self.assertIn("Network notes", page)
-            with urlopen(f"http://127.0.0.1:{port}/setup/status", timeout=3) as response:
+            self.assertIn("AdGuard Home", page)
+            self.assertIn("If another DNS server already uses port 53", page)
+            self.assertNotIn("Dnsmasq", page)
+            with urlopen(f"http://127.0.0.1:{port}/setup/status", timeout=5) as response:
                 payload = json.loads(response.read().decode("utf-8"))
             self.assertIn("checks", payload)
             self.assertIn("next_step", payload)
             self.assertIn("robot", payload)
+            self.assertIn("dns_rewrite", payload)
             self.assertNotIn("did", payload)
         finally:
             server.stop()
+
+    def test_missing_adguard_does_not_offer_rewrite(self) -> None:
+        with (
+            patch("cloudless_bots.dns_rewrite._adguard_probe", return_value="missing"),
+            patch("cloudless_bots.dns_rewrite._query_a", return_value=None),
+        ):
+            status = dns_rewrite_status("192.168.1.50", dns_enabled=False)
+            result = apply_dns_rewrite("192.168.1.50")
+        self.assertTrue(status["needed"])
+        self.assertFalse(status["can_apply"])
+        self.assertEqual(status["provider"], "")
+        self.assertIn("Port 53 is already in use", status["detail"])
+        self.assertIn("*.dreame.tech", status["instructions"])
+        self.assertIn("192.168.1.50", status["instructions"])
+        self.assertNotIn("Dnsmasq", status["detail"])
+        self.assertNotIn("AdGuard Home", status["instructions"])
+        self.assertFalse(result["ok"])
+        self.assertIn("*.iot.dreame.life", result["instructions"])
+
+    def test_adguard_rewrite_adds_wildcards(self) -> None:
+        added: list[dict] = []
+        answers = {"value": None}
+
+        def fake_adguard(method: str, path: str, body: dict | None = None):
+            if path == "/control/rewrite/list":
+                return [
+                    {"domain": item["domain"], "answer": item["answer"], "enabled": True}
+                    for item in added
+                ]
+            if path == "/control/rewrite/settings":
+                return {"enabled": True}
+            if path == "/control/rewrite/add":
+                added.append(body or {})
+                answers["value"] = "192.168.1.50"
+                return {}
+            return {}
+
+        with (
+            patch("cloudless_bots.dns_rewrite._adguard_request", side_effect=fake_adguard),
+            patch("cloudless_bots.dns_rewrite._query_a", side_effect=lambda _name: answers["value"]),
+            patch("cloudless_bots.dns_rewrite.time.sleep"),
+        ):
+            status = dns_rewrite_status("192.168.1.50", dns_enabled=False)
+            self.assertTrue(status["can_apply"])
+            result = apply_dns_rewrite("192.168.1.50")
+        self.assertTrue(result["ok"])
+        domains = {item["domain"] for item in added}
+        self.assertIn("*.dreame.tech", domains)
+        self.assertIn("*.iot.dreame.life", domains)
+
+    def test_adguard_login_shows_manual_instructions(self) -> None:
+        with (
+            patch("cloudless_bots.dns_rewrite._adguard_probe", return_value="login"),
+            patch("cloudless_bots.dns_rewrite._query_a", return_value=None),
+        ):
+            status = dns_rewrite_status("192.168.1.50", dns_enabled=False)
+            result = apply_dns_rewrite("192.168.1.50")
+        self.assertTrue(status["needs_login"])
+        self.assertFalse(status["can_apply"])
+        self.assertIn("*.dreame.tech", status["instructions"])
+        self.assertTrue(result["needs_login"])
+        self.assertIn("Filters", result["instructions"])
 
     def test_query_a_reads_local_answer(self) -> None:
         from cloudless_bots.dns import DnsServer

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0
+
+- If AdGuard Home already uses port 53, the setup page can add the Dreame DNS
+  rules in one click.
+- If AdGuard Home requires a login, the setup page shows the rewrites to add.
+- If another DNS server already uses port 53, the setup page shows the Dreame
+  DNS rules to add on that server.
+- The App uses the Home Assistant Supervisor role, so it can still restart Home Assistant.
+- The App includes a custom AppArmor profile.
+- After Home Assistant restarts, the setup page creates the Cloudless Bots
+  config entry.
+
 ## 0.6.0
 
 - The product name is Cloudless Bots.

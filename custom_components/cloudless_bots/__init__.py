@@ -17,7 +17,7 @@ from .const import CONF_HOST, CONF_PORT, DOMAIN, PLATFORMS
 from .coordinator import CloudlessBotsCoordinator
 
 PANEL_FILE = "/cloudless_bots_panel/cloudless-map-panel.js"
-PANEL_URL = PANEL_FILE + "?v=0.6.0"
+PANEL_URL = PANEL_FILE + "?v=0.7.0"
 PANEL_PATH = "cloudless-map"
 
 SERVICE_ZONES = "set_restricted_zones"
@@ -59,9 +59,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def _async_register_panel(hass: HomeAssistant) -> None:
     panel_js = Path(__file__).parent / "frontend" / "cloudless-map-panel.js"
-    await hass.http.async_register_static_paths(
-        [StaticPathConfig(PANEL_FILE, str(panel_js), False)]
-    )
+    try:
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(PANEL_FILE, str(panel_js), False)]
+        )
+    except RuntimeError as err:
+        if "already registered" not in str(err):
+            raise
     if not async_panel_exists(hass, PANEL_PATH):
         async_register_built_in_panel(
             hass,

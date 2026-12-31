@@ -47,8 +47,11 @@ The robot must resolve Dreame hostnames to the Home Assistant machine.
 
 - If the App can use port 53, set the router DNS server to the address shown
   on the setup page.
-- If AdGuard or Pi-hole already uses port 53, add a DNS rewrite for
-  `*.iot.dreame.tech` to that address.
+- If AdGuard Home already uses port 53, open the setup page and
+  add the Dreame DNS rules. If AdGuard Home requires a login, the setup page
+  shows the rewrites to add in AdGuard Home.
+- If another DNS server already uses port 53, the setup page shows the
+  Dreame DNS rules to add on that server.
 
 Also block the robot from the internet, and leave LAN access open. Some robots
 ignore DHCP DNS and query a public resolver directly.

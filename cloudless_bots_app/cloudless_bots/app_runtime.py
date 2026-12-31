@@ -31,8 +31,8 @@ def run() -> int:
     if dns_enabled and port_in_use(53, udp=True):
         dns_enabled = False
         dns_note = (
-            "Port 53 is already in use, usually by AdGuard or Pi-hole. "
-            f"Add a DNS rewrite for *.iot.dreame.tech to {advertise}."
+            "Port 53 is already in use. "
+            "Add the Dreame DNS rules from the setup page."
         )
         logging.getLogger("cloudless_bots").warning(dns_note)
 

@@ -14,6 +14,7 @@ from typing import Any
 from urllib.parse import urlparse
 from urllib.request import urlopen
 
+from .dns_rewrite import apply_dns_rewrite, dns_rewrite_status
 from .ha_install import ensure_config_entry, integration_status, restart_home_assistant
 from .maps import MapStore
 from .state import StateStore
@@ -85,6 +86,9 @@ class SetupServer:
                 if path == "/setup/finish":
                     self._json(200, ensure_config_entry())
                     return
+                if path == "/setup/dns-rewrite":
+                    self._json(200, apply_dns_rewrite(str(config.get("advertise_host") or "")))
+                    return
                 self.send_error(404, "Not found")
 
             def _html(self, body: str) -> None:
@@ -133,16 +137,20 @@ def build_setup_status(
     snapshot = store.snapshot()
     map_info = maps.snapshot() if maps else {}
     ha = integration_status()
-    if ha.get("installed") and ha.get("loaded") and not ha.get("configured"):
+    if ha.get("installed") and not ha.get("configured"):
         finished = ensure_config_entry()
         if finished.get("configured"):
             ha = integration_status()
+        elif finished.get("reason"):
+            ha = dict(ha)
+            ha["reason"] = finished["reason"]
 
+    rewrite = dns_rewrite_status(advertise, dns_enabled)
     checks = [
         _check("service", "Local service", _api_ok(api_port), "The local Cloudless Bots service is running."),
         _check("broker", "Robot connection port", _tcp_open("127.0.0.1", mqtt_port), "The robot can reach the local broker."),
         _check("uploads", "Map upload port", _tcp_open("127.0.0.1", upload_port), "The robot can upload maps to this machine."),
-        _dns_check(advertise, dns_enabled, dns_port, dns_note, bool(snapshot.get("online"))),
+        _dns_check(advertise, dns_enabled, dns_port, dns_note, bool(snapshot.get("online")), rewrite),
         _check(
             "robot",
             "Robot connected",
@@ -167,6 +175,7 @@ def build_setup_status(
         "advertise_host": advertise,
         "dns_enabled": dns_enabled,
         "dns_note": dns_note,
+        "dns_rewrite": rewrite,
         "dreame_host": DREAME_HOST,
         "robot_online": bool(snapshot.get("online")),
         "robot": {
@@ -177,7 +186,7 @@ def build_setup_status(
         },
         "map_available": bool(map_info.get("available")),
         "ha": ha,
-        "next_step": _next_step(checks, ha, dns_enabled, advertise),
+        "next_step": _next_step(checks, ha, dns_enabled, advertise, rewrite),
         "checks": checks,
         "can_restart_ha": bool(os.environ.get("SUPERVISOR_TOKEN")),
     }
@@ -222,10 +231,15 @@ def _dns_check(
     dns_port: int,
     dns_note: str,
     robot_online: bool = False,
+    rewrite: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    rewrite = rewrite or {}
     app_answer = query_a(DREAME_HOST, "127.0.0.1", dns_port) if dns_enabled else None
+    local_answer = query_a(DREAME_HOST, "127.0.0.1", 53, timeout=0.4) if not dns_enabled else None
     system_answer = resolve_system(DREAME_HOST)
-    robot_dns_ok = bool(advertise) and (app_answer == advertise or system_answer == advertise)
+    robot_dns_ok = bool(advertise) and (
+        app_answer == advertise or local_answer == advertise or system_answer == advertise
+    )
     if robot_online:
         return _check("dns", "Dreame DNS", True, "The robot is connected, so DNS is already steering it here.")
     if dns_enabled and app_answer == advertise:
@@ -233,17 +247,16 @@ def _dns_check(
         if system_answer and system_answer != advertise:
             detail += " Point the robot DNS at this machine so the robot uses that answer."
         return _check("dns", "Dreame DNS", True, detail)
-    if system_answer == advertise:
+    if local_answer == advertise or system_answer == advertise:
         return _check("dns", "Dreame DNS", True, f"{DREAME_HOST} already resolves to {advertise}.")
-    if dns_note:
+    if rewrite.get("detail"):
+        detail = str(rewrite["detail"])
+    elif dns_note:
         detail = dns_note
     elif dns_enabled:
         detail = f"Set the robot DNS to {advertise}, then restart the robot."
     else:
-        detail = (
-            f"Add a DNS rewrite for *.iot.dreame.tech to {advertise}, "
-            "or set the router DNS server to this machine."
-        )
+        detail = f"Point Dreame DNS names at {advertise}."
     if system_answer:
         detail += f" This machine currently resolves {DREAME_HOST} to {system_answer}."
     return _check("dns", "Dreame DNS", robot_dns_ok, detail)
@@ -252,14 +265,12 @@ def _dns_check(
 def _integration_check(ha: dict[str, Any]) -> dict[str, Any]:
     if ha.get("configured"):
         return _check("integration", "Home Assistant integration", True, "Cloudless Bots is set up in Home Assistant.")
-    if ha.get("installed") and ha.get("loaded"):
-        return _check("integration", "Home Assistant integration", False, "Finishing Cloudless Bots setup in Home Assistant.")
     if ha.get("installed"):
         return _check(
             "integration",
             "Home Assistant integration",
             False,
-            ha.get("reason") or "Restart Home Assistant once so it can load Cloudless Bots.",
+            ha.get("reason") or "Finishing Cloudless Bots setup in Home Assistant.",
         )
     if ha.get("available"):
         return _check("integration", "Home Assistant integration", False, "The App is installing Cloudless Bots into Home Assistant.")
@@ -271,13 +282,26 @@ def _integration_check(ha: dict[str, Any]) -> dict[str, Any]:
     )
 
 
-def _next_step(checks: list[dict[str, Any]], ha: dict[str, Any], dns_enabled: bool, advertise: str) -> str:
+def _next_step(
+    checks: list[dict[str, Any]],
+    ha: dict[str, Any],
+    dns_enabled: bool,
+    advertise: str,
+    rewrite: dict[str, Any] | None = None,
+) -> str:
+    rewrite = rewrite or {}
     by_id = {item["id"]: item for item in checks}
     if not by_id["service"]["ok"] or not by_id["broker"]["ok"]:
         return "Wait for the Cloudless Bots App to finish starting."
-    if ha.get("installed") and ha.get("loaded") is False:
-        return "Restart Home Assistant once. Then come back to this page."
+    if ha.get("installed") and not ha.get("configured"):
+        return ha.get("reason") or "Restart Home Assistant once. Then come back to this page."
     if not by_id["dns"]["ok"]:
+        if rewrite.get("can_apply"):
+            return "Add the Dreame DNS rules to AdGuard Home."
+        if rewrite.get("needs_login"):
+            return "Add the Dreame DNS rewrites in AdGuard Home."
+        if rewrite.get("instructions"):
+            return "Add the Dreame DNS rules on the DNS server."
         if dns_enabled:
             return f"Set your router DNS server to {advertise}, block the robot from the internet, then restart the robot."
         return f"Point Dreame DNS names at {advertise}, block the robot from the internet, then restart the robot."

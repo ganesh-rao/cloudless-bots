@@ -1,0 +1,55 @@
+#include <tunables/global>
+
+profile cloudless_bots_app flags=(attach_disconnected,mediate_deleted) {
+  #include <abstractions/base>
+
+  # Capabilities
+  file,
+  capability net_bind_service,
+  capability dac_override,
+  capability chown,
+  capability setuid,
+  capability setgid,
+  capability kill,
+  capability setpcap,
+  signal (send) set=(kill,term,int,hup,cont),
+
+  # S6 overlay
+  /init ix,
+  /bin/** ix,
+  /usr/bin/** ix,
+  /usr/local/bin/** ix,
+  /run/{s6,s6-rc*,service}/** ix,
+  /package/** ix,
+  /command/** ix,
+  /etc/services.d/** rwix,
+  /etc/cont-init.d/** rwix,
+  /etc/cont-finish.d/** rwix,
+  /etc/s6-overlay/** rwix,
+  /run/{,**} rwk,
+  /dev/tty rw,
+
+  # Bashio
+  /usr/lib/bashio/** ix,
+  /tmp/** rwk,
+
+  # Options and runtime data
+  /data/** rw,
+
+  # Python and App files
+  /run.sh rix,
+  /opt/cloudless-bots/** r,
+  /usr/local/lib/python3.14/** mr,
+  /usr/local/lib/libpython* mr,
+  /lib/** mr,
+  /usr/lib/** mr,
+  /etc/ssl/** r,
+  /etc/resolv.conf r,
+  /etc/hosts r,
+  /etc/passwd r,
+  /dev/urandom r,
+
+  # Home Assistant config
+  /homeassistant/** rw,
+  /config/** rw,
+}
