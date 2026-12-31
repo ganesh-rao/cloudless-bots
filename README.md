@@ -1,15 +1,17 @@
 # Cloudless Bots
 
-Control a Dreame robot from Home Assistant, on your home network. The robot
-talks to Home Assistant instead of the Dreame cloud. You can start a clean,
-send the robot home, edit rooms, and set schedules. Apple Home can start,
+Control a robot vacuum from Home Assistant, operating locally your home network. The robot
+talks to Home Assistant instead of the manufacturer's cloud. You can start a clean,
+send the robot home, edit rooms, and set schedules. You can also use Apple Home to start,
 stop, and dock the vacuum through the HomeKit Bridge.
 
-Most people install the **Cloudless Bots** Home Assistant App.
+You can install **Cloudless Bots** as an Home Assistant App.
+
+At the moment, only select Dreame robots are supported. I'm keen to add support for other robot vaccums and manufacturers. See unsupported models below.
 
 ## Before you start
 
-- The robot already on your home Wi-Fi. Use the Dreame app once to do that.
+- The robot is already on your home Wi-Fi. Use the manufacturer's (Dreame) app once to do that.
 - Home Assistant, with **Settings → Apps** available
 
 ## Supported models
@@ -26,7 +28,7 @@ from that capture yet. Leave an untested robot on the internet.
 
 Live camera streaming and firmware updates still use the Dreame cloud.
 
-## What you can do
+## What you can do fully locally
 
 - Start, pause, stop, dock, and find the robot
 - Change suction, water, and cleaning mode
