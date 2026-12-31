@@ -67,6 +67,7 @@ class GapTests(unittest.TestCase):
 
     def test_broker_stop_ready_and_unknown_packets(self) -> None:
         store = StateStore()
+        store.set_identity(model="r2469a")
         broker = MqttBroker("127.0.0.1", free_port(), str(CERT), str(KEY), store)
         broker.stop()
         broker.start()
@@ -82,9 +83,9 @@ class GapTests(unittest.TestCase):
             ready._on_robot_ready()
 
         raw = MagicMock()
+        raw.recv.side_effect = OSError("peek")
         raw.close.side_effect = OSError("close")
-        with patch.object(ready._ssl, "wrap_socket", side_effect=ssl_error()):
-            ready._handle_raw(raw, ("127.0.0.1", 1))
+        ready._handle_raw(raw, ("127.0.0.1", 1))
 
         session = ClientSession(MagicMock(), ("127.0.0.1", 1), ready)
         session._dispatch(99, 0, b"")
@@ -310,6 +311,7 @@ class GapTests(unittest.TestCase):
                 "upload_port": free_port(),
                 "data_dir": tmp,
                 "setup_enabled": False,
+                "proxy_ports": [],
             }
             config_path = Path(tmp) / "config.json"
             config_path.write_text(json.dumps(config))
@@ -331,7 +333,9 @@ class GapTests(unittest.TestCase):
                 "cloudless_bots.server.time.sleep", side_effect=fake_sleep
             ), patch("cloudless_bots.server.time.time", side_effect=fake_time), patch(
                 "cloudless_bots.protocol.DreameProtocol.refresh", return_value={}
-            ), patch("cloudless_bots.state.StateStore.snapshot", return_value={"online": True}):
+            ), patch("cloudless_bots.state.StateStore.snapshot", return_value={"online": True}), patch(
+                "cloudless_bots.server.local_control", return_value=True
+            ):
                 self.assertEqual(main(["--config", str(config_path), "--no-dns"]), 0)
 
         with tempfile.TemporaryDirectory() as tmp:

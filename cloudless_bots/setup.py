@@ -17,6 +17,7 @@ from urllib.request import urlopen
 from .dns_rewrite import apply_dns_rewrite, dns_rewrite_status
 from .ha_install import ensure_config_entry, integration_status, restart_home_assistant
 from .maps import MapStore
+from .proxy import local_control
 from .state import StateStore
 
 log = logging.getLogger("cloudless_bots.setup")
@@ -35,12 +36,14 @@ class SetupServer:
         config: dict[str, Any],
         store: StateStore,
         maps: MapStore | None = None,
+        capture=None,
     ) -> None:
         self.host = host
         self.port = port
         self.config = config
         self.store = store
         self.maps = maps
+        self.capture = capture
         self._httpd: ThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None
 
@@ -48,6 +51,7 @@ class SetupServer:
         config = self.config
         store = self.store
         maps = self.maps
+        capture = self.capture
         allowed = _allowed_clients()
 
         class Handler(BaseHTTPRequestHandler):
@@ -72,7 +76,20 @@ class SetupServer:
                     self._json(200, {"ok": True, "service": "cloudless-bots-setup"})
                     return
                 if path == "/setup/status":
-                    self._json(200, build_setup_status(config, store, maps))
+                    self._json(200, build_setup_status(config, store, maps, capture))
+                    return
+                if path == "/setup/capture.zip":
+                    blob = capture.zip_bytes() if capture else None
+                    if not blob:
+                        self.send_error(404, "Not found")
+                        return
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/zip")
+                    self.send_header("Content-Length", str(len(blob)))
+                    self.send_header("Content-Disposition", "attachment; filename=cloudless-capture.zip")
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(blob)
                     return
                 self.send_error(404, "Not found")
 
@@ -125,6 +142,7 @@ def build_setup_status(
     config: dict[str, Any],
     store: StateStore,
     maps: MapStore | None = None,
+    capture=None,
 ) -> dict[str, Any]:
     advertise = str(config.get("advertise_host") or "")
     mqtt_port = int(config.get("mqtt_port") or 19973)
@@ -135,6 +153,8 @@ def build_setup_status(
     dns_note = str(config.get("dns_note") or "")
 
     snapshot = store.snapshot()
+    if capture:
+        capture.sync(store)
     map_info = maps.snapshot() if maps else {}
     ha = integration_status()
     if ha.get("installed") and not ha.get("configured"):
@@ -168,7 +188,15 @@ def build_setup_status(
             uploads_ok,
             "The robot can send its map here." if uploads_ok else "Map uploads are still starting.",
         ),
-        _dns_check(advertise, dns_enabled, dns_port, dns_note, bool(snapshot.get("online")), rewrite),
+        _dns_check(
+            advertise,
+            dns_enabled,
+            dns_port,
+            dns_note,
+            bool(snapshot.get("online")),
+            rewrite,
+            local_control(store),
+        ),
         _check(
             "robot",
             "Robot connected",
@@ -210,11 +238,18 @@ def build_setup_status(
         },
         "map_available": bool(map_info.get("available")),
         "ha": ha,
-        "next_step": _next_step(checks, ha, dns_enabled, advertise, rewrite),
+        "next_step": _next_step(checks, ha, dns_enabled, advertise, rewrite, local_control(store)),
+        "path": "local" if local_control(store) else "proxy",
+        "proxy_note": (
+            ""
+            if local_control(store)
+            else "Keep using the official Dreame app. Cloudless Bots is recording this robot and will not limit it."
+        ),
         "guide": _guide(checks),
         "show_address": bool(advertise) and ha_ready and not dns_ok and not starting,
         "checks": checks,
         "can_restart_ha": bool(os.environ.get("SUPERVISOR_TOKEN")),
+        "capture": capture.status() if capture else {"keeping": False, "disclaimer": "", "model": ""},
     }
 
 
@@ -258,6 +293,7 @@ def _dns_check(
     dns_note: str,
     robot_online: bool = False,
     rewrite: dict[str, Any] | None = None,
+    local: bool = True,
 ) -> dict[str, Any]:
     rewrite = rewrite or {}
     app_answer = query_a(DREAME_HOST, "127.0.0.1", dns_port) if dns_enabled else None
@@ -316,6 +352,7 @@ def _next_step(
     dns_enabled: bool,
     advertise: str,
     rewrite: dict[str, Any] | None = None,
+    local: bool = True,
 ) -> str:
     rewrite = rewrite or {}
     by_id = {item["id"]: item for item in checks}
@@ -333,16 +370,28 @@ def _next_step(
         if rewrite.get("instructions"):
             return "Add the rules shown below on the DNS server this network already uses."
         if dns_enabled:
+            if local:
+                return (
+                    f"On your Wi-Fi router, set DNS to {advertise}. "
+                    "Then block the robot from the internet, and turn the robot off and on."
+                )
             return (
                 f"On your Wi-Fi router, set DNS to {advertise}. "
+                "Then turn the robot off and on. Keep using the official Dreame app."
+            )
+        if local:
+            return (
+                f"On your DNS server, point the robot names at {advertise}. "
                 "Then block the robot from the internet, and turn the robot off and on."
             )
         return (
             f"On your DNS server, point the robot names at {advertise}. "
-            "Then block the robot from the internet, and turn the robot off and on."
+            "Then turn the robot off and on. Keep using the official Dreame app."
         )
     if not by_id["robot"]["ok"]:
         return "Turn the robot off and on, then wait for it to connect."
+    if not local:
+        return "Keep using the official Dreame app. Download the capture when you have recorded enough."
     if not by_id["map"]["ok"]:
         return "The robot is connected. The map will appear after it uploads one."
     return "You're all set. Open the vacuum in Home Assistant, or Cloudless Map in the sidebar."

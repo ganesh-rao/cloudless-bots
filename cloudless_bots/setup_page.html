@@ -106,6 +106,8 @@
       margin-top: 8px;
     }
     .robot:empty { display: none; }
+    .capture[hidden] { display: none; }
+    .capture p { color: var(--muted); }
     .host-box {
       margin-top: 16px;
       padding: 12px;
@@ -249,9 +251,23 @@
       </details>
     </section>
 
-    <section class="card help">
+    <section class="card capture" id="captureCard" hidden>
+      <h2>Help add this robot</h2>
+      <p id="captureDisclaimer"></p>
+      <p>Cloudless Bots is keeping a full capture of this untested robot, including encrypted and plain traffic. Download the capture and keep it until sending is ready.</p>
+      <div class="actions">
+        <a id="captureDownload" href="setup/capture.zip"><button type="button">Download capture</button></a>
+      </div>
+    </section>
+
+    <section class="card help" id="localHelp" hidden>
       <strong>Keep the robot on your home network</strong>
       <p>After the robot can find Home Assistant, block the robot from the internet in your router. The robot still needs your home Wi-Fi.</p>
+    </section>
+
+    <section class="card help" id="proxyHelp" hidden>
+      <strong>Keep using the official Dreame app</strong>
+      <p>This robot is not fully supported yet. Leave the robot on the internet, keep using the official Dreame app, and download the capture when you have recorded enough. Cloudless Bots will not limit the robot.</p>
     </section>
   </main>
   <script>
@@ -267,6 +283,8 @@
     const guideEl = document.getElementById("guide");
     const copyBtn = document.getElementById("copy");
     const addressBox = document.getElementById("addressBox");
+    const captureCard = document.getElementById("captureCard");
+    const captureDisclaimer = document.getElementById("captureDisclaimer");
     let rewriteBusy = false;
 
     function text(value) {
@@ -329,6 +347,12 @@
         rewriteStatusEl.hidden = true;
         rewriteStatusEl.textContent = "";
       }
+      const capture = data.capture || {};
+      captureCard.hidden = !capture.keeping;
+      captureDisclaimer.textContent = capture.disclaimer || "";
+      const proxyPath = data.path === "proxy";
+      document.getElementById("localHelp").hidden = proxyPath;
+      document.getElementById("proxyHelp").hidden = !proxyPath;
       renderGuide(data.guide || []);
       checksEl.replaceChildren();
       for (const check of data.checks || []) {

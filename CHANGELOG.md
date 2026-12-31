@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.5
+
+- Untested Dreame models are forwarded to the Dreame cloud so the official app keeps working, and Cloudless Bots records the traffic.
+- Supported L10s Ultra Gen 2 models stay on the local control path.
+- The setup page can keep a full capture for an untested robot, including encrypted and plain traffic. Nothing is stripped yet.
+
 ## 0.7.4
 
 - Cloudless Bots now supports the L10s Ultra Gen 2 models `dreame.vacuum.r2469a`, `dreame.vacuum.r2469x`, and `dreame.vacuum.r5020a`.

@@ -17,6 +17,7 @@ from urllib.request import Request, urlopen
 from tests.ha_stubs import FakeHass, install
 from tests.helpers import CERT, KEY, ROOT, encode_map_frame, free_port
 from tests.test_local_cloud import FakeRobot
+from tests.test_proxy import FakeCloud
 
 install()
 
@@ -81,6 +82,7 @@ class LiveStack:
             "setup_port": self.setup_port,
         }
         self.store = StateStore()
+        self.store.set_identity(model="r2469a")
         self.maps = MapStore(Path(self.tmp.name) / "maps")
         self.history = HistoryStore(Path(self.tmp.name) / "history.json")
         self.broker = MqttBroker(
@@ -260,6 +262,9 @@ class ServiceProcessIntegrationTests(unittest.TestCase):
             upload_port = free_port()
             setup_port = free_port()
             dns_port = free_port()
+            cloud_port = free_port()
+            cloud = FakeCloud(cloud_port)
+            cloud.start()
             config = {
                 "advertise_host": "127.0.0.1",
                 "bind": "127.0.0.1",
@@ -278,6 +283,9 @@ class ServiceProcessIntegrationTests(unittest.TestCase):
                 "setup_enabled": True,
                 "setup_host": "127.0.0.1",
                 "setup_port": setup_port,
+                "proxy_host": "127.0.0.1",
+                "proxy_port": cloud_port,
+                "proxy_ports": [],
             }
             config_path = Path(tmp) / "config.json"
             config_path.write_text(json.dumps(config))
@@ -298,6 +306,16 @@ class ServiceProcessIntegrationTests(unittest.TestCase):
                 robot = FakeRobot(mqtt_port)
                 robot.connect()
                 robot.subscribe()
+                robot.publish(
+                    "/status/123456789/",
+                    {
+                        "did": "123456789",
+                        "data": {
+                            "method": "_otc.info",
+                            "params": {"params": {"model": "r2469a", "fw_ver": "9"}},
+                        },
+                    },
+                )
                 robot.publish(
                     "/status/123456789/model/eu/",
                     {
@@ -347,9 +365,11 @@ class ServiceProcessIntegrationTests(unittest.TestCase):
                     proc.wait(timeout=3)
                     if robot:
                         robot.close()
+                    cloud.stop()
                     self.fail("service process did not stop after SIGTERM")
                 if robot:
                     robot.close()
+                cloud.stop()
                 self.assertEqual(proc.returncode, 0)
 
 

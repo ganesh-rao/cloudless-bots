@@ -18,14 +18,16 @@ PREFIXES = (
 
 
 class UploadServer:
-    def __init__(self, host: str, port: int, maps: MapStore) -> None:
+    def __init__(self, host: str, port: int, maps: MapStore, capture=None) -> None:
         self.host = host
         self.port = port
         self.maps = maps
+        self.capture = capture
         self._httpd: ThreadingHTTPServer | None = None
 
     def start(self) -> None:
         maps = self.maps
+        capture = self.capture
 
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, fmt: str, *args) -> None:
@@ -57,6 +59,8 @@ class UploadServer:
                     self._ok(413, b"too large")
                     return
                 payload = self.rfile.read(length) if length else b""
+                if capture:
+                    capture.note_upload(object_name, payload)
                 try:
                     maps.save_upload(object_name, payload)
                 except Exception as exc:

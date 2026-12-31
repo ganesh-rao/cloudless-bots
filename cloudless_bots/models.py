@@ -45,7 +45,4 @@ def model_from_firmware(value: str | None) -> str | None:
         return None
     if "," not in value:
         return None
-    model = normalize_model(value.split(",", 1)[0])
-    if model in SUPPORTED_MODELS:
-        return model
-    return None
+    return normalize_model(value.split(",", 1)[0])

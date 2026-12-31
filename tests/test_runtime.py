@@ -74,6 +74,7 @@ class ServerRuntimeTests(unittest.TestCase):
                 "setup_enabled": True,
                 "setup_host": "127.0.0.1",
                 "setup_port": setup_port,
+                "proxy_ports": [],
             }
             config_path = Path(tmp) / "config.json"
             config_path.write_text(json.dumps(config))
@@ -102,7 +103,7 @@ class ServerRuntimeTests(unittest.TestCase):
                 "cloudless_bots.server.time.sleep", side_effect=fake_sleep
             ), patch("cloudless_bots.server.StateStore") as store_cls, patch(
                 "cloudless_bots.broker.MqttBroker.protocol", create=True
-            ):
+            ), patch("cloudless_bots.server.local_control", return_value=True):
                 store = store_cls.return_value
                 store.snapshot.side_effect = lambda: {"online": True}
                 store.set_map_info = MagicMock()
@@ -144,6 +145,7 @@ class ServerRuntimeTests(unittest.TestCase):
                 "upload_port": free_port(),
                 "data_dir": tmp,
                 "setup_enabled": False,
+                "proxy_ports": [],
             }
             config_path = Path(tmp) / "config.json"
             config_path.write_text(json.dumps(config))
@@ -168,7 +170,7 @@ class ServerRuntimeTests(unittest.TestCase):
             ), patch(
                 "cloudless_bots.state.StateStore.snapshot",
                 return_value={"online": True, "map": {}},
-            ):
+            ), patch("cloudless_bots.server.local_control", return_value=True):
                 self.assertEqual(main(["--config", str(config_path)]), 0)
 
     def test_module_entry_points(self) -> None:
@@ -194,6 +196,7 @@ class ServerRuntimeTests(unittest.TestCase):
                         "upload_port": free_port(),
                         "data_dir": tmp,
                         "setup_enabled": False,
+                        "proxy_ports": [],
                     }
                 )
             )

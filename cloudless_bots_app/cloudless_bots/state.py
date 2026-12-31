@@ -130,6 +130,14 @@ class StateStore:
         with self._lock:
             return self.state.snapshot()
 
+    def full_snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            data = self.state.snapshot()
+            data["did"] = self.state.did
+            data["client_id"] = self.state.client_id
+            data["properties"] = dict(self.state.properties)
+            return data
+
     def snapshot_did(self) -> str | None:
         with self._lock:
             return self.state.did

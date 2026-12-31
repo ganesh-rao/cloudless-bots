@@ -5,7 +5,11 @@ The robot talks to Home Assistant instead of the Dreame cloud.
 
 This App works with a Dreame L10s Ultra Gen 2. These model codes work:
 `dreame.vacuum.r2469a`, `dreame.vacuum.r2469x`, and `dreame.vacuum.r5020a`.
-Other Dreame models are untested.
+Other Dreame models are untested. If an untested robot connects, Cloudless
+Bots forwards its traffic to the Dreame cloud so the official app keeps
+working, and the setup page keeps a full capture. The capture includes
+encrypted and plain data, and nothing is stripped yet. Leave an untested
+robot on the internet.
 
 ## Install
 
@@ -15,7 +19,7 @@ Other Dreame models are untested.
 4. If the page asks you to restart Home Assistant, tap that button, wait a
    minute, then come back.
 5. Do the network step on that page.
-6. Block the robot from the internet in your router. Leave home Wi-Fi on.
+6. Follow the setup page. If it asks you to block the robot from the internet, do that and leave home Wi-Fi on. If it says to keep using the official Dreame app, leave the robot on the internet.
 7. Turn the robot off and on, then wait until the page says it is ready.
 
 The App adds Cloudless Bots to Home Assistant for you.
@@ -33,8 +37,9 @@ at Home Assistant instead. The setup page shows the right path for your home:
 - If another DNS server is already running, the page shows the rules to add
   on that server.
 
-Some robots ignore the DNS setting from the router. Blocking the robot from
-the internet stops it from reaching the Dreame cloud.
+Some supported robots ignore the DNS setting from the router. Blocking those
+robots from the internet stops them from reaching the Dreame cloud. Leave an
+untested robot on the internet so the official Dreame app keeps working.
 
 ## After setup
 
@@ -44,5 +49,5 @@ clean a room, rename rooms, draw keep-out areas, and edit schedules.
 ## If something is stuck
 
 Leave this App running, open the setup page, and do the highlighted step.
-If the robot never connects, check the network step, block the robot from the
-internet, and turn the robot off and on.
+If the robot never connects, check the network step and turn the robot off
+and on.

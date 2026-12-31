@@ -30,6 +30,7 @@ class BrokerSessionTests(unittest.TestCase):
         self.sleep_patch.start()
         self.port = free_port()
         self.store = StateStore()
+        self.store.set_identity(model="r2469a")
         self.broker = MqttBroker("127.0.0.1", self.port, str(CERT), str(KEY), self.store)
         self.broker.start()
 
@@ -204,6 +205,7 @@ def _tls_client(port: int) -> ssl.SSLSocket:
 class BrokerTimeoutTests(unittest.TestCase):
     def test_keepalive_timeout_and_read_errors(self) -> None:
         store = StateStore()
+        store.set_identity(model="r2469a")
         broker = MqttBroker("127.0.0.1", free_port(), str(CERT), str(KEY), store)
         sock = MagicMock()
         session = ClientSession(sock, ("127.0.0.1", 9), broker)

@@ -17,11 +17,21 @@ DREAME_SUFFIXES = (
 
 
 class DnsServer:
-    def __init__(self, bind: str, port: int, advertise_ip: str, upstream: str) -> None:
+    def __init__(
+        self,
+        bind: str,
+        port: int,
+        advertise_ip: str,
+        upstream: str,
+        capture=None,
+        steer_local=None,
+    ) -> None:
         self.bind = bind
         self.port = port
         self.advertise_ip = advertise_ip
         self.upstream = upstream
+        self.capture = capture
+        self.steer_local = steer_local
         self._sock: socket.socket | None = None
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
@@ -53,20 +63,23 @@ class DnsServer:
                 continue
             except OSError:
                 break
+            reply = None
             try:
                 reply = self._handle(data)
             except Exception as exc:
                 log.debug("DNS query failed: %s", exc)
-                continue
             if reply:
                 self._sock.sendto(reply, addr)
+            if self.capture:
+                self.capture.note_dns(data, addr, reply)
 
     def _handle(self, data: bytes) -> bytes | None:
         if len(data) < 12:
             return None
         name, qtype, offset = _parse_question(data)
         if name and qtype == 1 and _is_dreame_name(name):
-            return _a_response(data, offset, self.advertise_ip)
+            if self.steer_local is None or self.steer_local():
+                return _a_response(data, offset, self.advertise_ip)
         return _forward(data, self.upstream)
 
 

@@ -19,8 +19,12 @@ Most people install the **Cloudless Bots** Home Assistant App.
   - `dreame.vacuum.r2469x`
   - `dreame.vacuum.r5020a`
 
-Other Dreame models are untested. Live camera streaming and firmware updates
-still use the Dreame cloud.
+Other Dreame models are untested. If an untested robot connects, Cloudless
+Bots forwards its traffic to the Dreame cloud so the official app keeps
+working, and the setup page can keep a full capture. Nothing is stripped
+from that capture yet. Leave an untested robot on the internet.
+
+Live camera streaming and firmware updates still use the Dreame cloud.
 
 ## What you can do
 
@@ -45,7 +49,7 @@ Home Assistant.
    minute, then come back.
 6. Do the network step on that page. This is the important one: the robot
    must find Home Assistant instead of the Dreame cloud.
-7. Block the robot from the internet in your router. Leave home Wi-Fi on.
+7. Follow the setup page. If it asks you to block the robot from the internet, do that and leave home Wi-Fi on. If it says to keep using the official Dreame app, leave the robot on the internet.
 8. Turn the robot off and on, then wait until the setup page says it is ready.
 
 The App adds Cloudless Bots to Home Assistant for you. You do not need to
@@ -64,8 +68,9 @@ at Home Assistant instead. The setup page shows the right path for your home:
 - If another DNS server is already running, the page shows the rules to add
   on that server.
 
-Some robots ignore the DNS setting from the router and still try the
-internet. Blocking the robot from the internet stops that.
+Some supported robots ignore the DNS setting from the router and still try
+the internet. Blocking those robots from the internet stops that. Leave an
+untested robot on the internet so the official Dreame app keeps working.
 
 ## After setup
 
@@ -93,8 +98,8 @@ Siri can then start, stop, or dock the vacuum.
 - Leave the Cloudless Bots App running.
 - Open the App setup page and do the highlighted step.
 - After a Home Assistant restart, wait a minute, then open the setup page again.
-- If the robot never connects, check the network step, block the robot from
-  the internet, and turn the robot off and on.
+- If the robot never connects, check the network step and turn the robot
+  off and on.
 
 ## Manual install
 
@@ -108,7 +113,7 @@ sudo ./deploy/install.sh
 ```
 
 3. Point the robot at that machine, as the setup page describes.
-4. Block the robot from the internet. Leave home Wi-Fi on.
+4. Follow the setup page. Leave an untested robot on the internet.
 5. Turn the robot off and on.
 6. In Home Assistant, add the **Cloudless Bots** integration.
    Leave the address as `127.0.0.1` if Home Assistant and this service are

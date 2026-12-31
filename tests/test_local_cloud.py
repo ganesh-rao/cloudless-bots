@@ -165,6 +165,7 @@ class BrokerTests(unittest.TestCase):
         self.mqtt_port = free_port()
         self.api_port = free_port()
         self.store = StateStore()
+        self.store.set_identity(model="r2469a")
         self.broker = MqttBroker("127.0.0.1", self.mqtt_port, str(CERT), str(KEY), self.store)
         self.broker.start()
         self.api = ApiServer("127.0.0.1", self.api_port, self.store, self.broker.protocol)

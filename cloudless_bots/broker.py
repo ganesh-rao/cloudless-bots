@@ -6,11 +6,13 @@ import logging
 import socket
 import ssl
 import threading
-from typing import Callable
+from typing import Any, Callable
 
 from . import mqtt
+from .capture import CaptureSocket, CaptureStore, TlsRecordSocket
 from .maps import MapStore
 from .protocol import DreameProtocol
+from .proxy import DEFAULT_DREAME_HOST, local_control, open_upstream, parse_tls_sni, pump_mqtt, resolve_upstream
 from .state import StateStore
 
 log = logging.getLogger("cloudless_bots.broker")
@@ -27,6 +29,10 @@ class MqttBroker:
         maps: MapStore | None = None,
         advertise_host: str = "127.0.0.1",
         upload_port: int = 19980,
+        capture: CaptureStore | None = None,
+        proxy_host: str | None = None,
+        proxy_port: int | None = None,
+        upstream_dns: str = "1.1.1.1",
     ) -> None:
         self.host = host
         self.port = port
@@ -47,6 +53,11 @@ class MqttBroker:
         self._client_lock = threading.Lock()
         self._client: "ClientSession | None" = None
         self._packet_id = 1
+        self.capture = capture
+        self.proxy_host = proxy_host
+        self.proxy_port = proxy_port
+        self.upstream_dns = upstream_dns
+        self.listening = False
 
     def start(self) -> None:
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -57,10 +68,12 @@ class MqttBroker:
         self._sock = sock
         self._thread = threading.Thread(target=self._serve, name="mqtt-broker", daemon=True)
         self._thread.start()
+        self.listening = True
         log.info("MQTT broker listening on %s:%s", self.host, self.port)
 
     def stop(self) -> None:
         self._stop.set()
+        self.listening = False
         if self._sock:
             try:
                 self._sock.close()
@@ -80,6 +93,8 @@ class MqttBroker:
         if client is None:
             raise RuntimeError("robot is not connected")
         client.send(mqtt.publish(topic, payload, qos=qos, packet_id=packet_id))
+        if self.capture:
+            self.capture.note_mqtt("out", topic, payload, client.tls)
 
     def _next_packet_id(self) -> int:
         self._packet_id = 1 if self._packet_id >= 65535 else self._packet_id + 1
@@ -107,50 +122,112 @@ class MqttBroker:
             threading.Thread(target=self._handle_raw, args=(raw, addr), daemon=True).start()
 
     def _handle_raw(self, raw: socket.socket, addr) -> None:
+        peer = f"{addr[0]}:{addr[1]}"
+        sock: Any = raw
         try:
-            tls = self._ssl.wrap_socket(raw, server_side=True)
-        except Exception as exc:
-            log.warning("TLS handshake failed from %s: %s", addr, exc)
+            first = sock.recv(1, socket.MSG_PEEK)
+        except OSError:
             try:
-                raw.close()
+                sock.close()
             except OSError:
                 pass
             return
-        session = ClientSession(tls, addr, self)
+        if not isinstance(first, (bytes, bytearray)) or not first:
+            try:
+                sock.close()
+            except OSError:
+                pass
+            return
+        tls = first[0] == 0x16
+        if not local_control(self.store):
+            self._handle_proxy(raw, addr, tls)
+            return
+        if tls:
+            try:
+                sock = TlsRecordSocket(raw, self._ssl, self.capture, peer)
+            except Exception as exc:
+                log.warning("TLS handshake failed from %s: %s", addr, exc)
+                try:
+                    sock.close()
+                except OSError:
+                    pass
+                return
+        elif self.capture:
+            sock = CaptureSocket(raw, self.capture, "mqtt", peer)
+        session = ClientSession(sock, addr, self, tls=tls)
         try:
             session.run()
         finally:
             session.close()
 
+    def _handle_proxy(self, raw: socket.socket, addr, tls: bool) -> None:
+        peer = f"{addr[0]}:{addr[1]}"
+        host = DEFAULT_DREAME_HOST
+        if tls:
+            try:
+                hello = raw.recv(4096, socket.MSG_PEEK)
+            except OSError:
+                hello = b""
+            host = parse_tls_sni(hello) or DEFAULT_DREAME_HOST
+        sock: Any = raw
+        try:
+            if tls:
+                sock = TlsRecordSocket(raw, self._ssl, self.capture, peer)
+            elif self.capture:
+                sock = CaptureSocket(raw, self.capture, "mqtt", peer)
+            target_host = self.proxy_host or resolve_upstream(host, self.upstream_dns)
+            target_port = int(self.proxy_port or self.port)
+            if not target_host:
+                sock.close()
+                return
+            upstream = open_upstream(target_host, target_port, True, host)
+            result = pump_mqtt(sock, upstream, self.store, self.capture, tls=tls, peer=peer)
+            if result == "local":
+                session = ClientSession(sock, addr, self, tls=tls)
+                try:
+                    session.run(established=True)
+                finally:
+                    session.close()
+        except Exception as exc:
+            log.warning("proxy session failed from %s: %s", addr, exc)
+            try:
+                sock.close()
+            except OSError:
+                pass
+
 
 class ClientSession:
-    def __init__(self, sock: ssl.SSLSocket, addr, broker: MqttBroker) -> None:
+    def __init__(self, sock: ssl.SSLSocket, addr, broker: MqttBroker, tls: bool = True) -> None:
         self.sock = sock
         self.addr = addr
         self.broker = broker
+        self.tls = tls
         self.client_id = ""
         self.subscriptions: dict[str, int] = {}
         self._send_lock = threading.Lock()
         self._qos2: dict[int, mqtt.PublishPacket] = {}
         self._closed = False
 
-    def run(self) -> None:
-        first = mqtt.read_packet(self.sock, timeout=15)
-        if not first or first[0] != mqtt.CONNECT:
-            return
-        connect = mqtt.parse_connect(first[2])
-        self.client_id = connect.client_id
-        did = _did_from_client_id(connect.client_id)
-        self.send(mqtt.connack())
+    def run(self, established: bool = False) -> None:
+        keepalive = 30
+        if not established:
+            first = mqtt.read_packet(self.sock, timeout=15)
+            if not first or first[0] != mqtt.CONNECT:
+                return
+            self._note_plain("in", first)
+            connect = mqtt.parse_connect(first[2])
+            self.client_id = connect.client_id
+            did = _did_from_client_id(connect.client_id)
+            self.send(mqtt.connack())
+            self.broker.store.mark_online(connect.client_id, did)
+            keepalive = max(connect.keepalive, 10)
         with self.broker._client_lock:
             previous = self.broker._client
             self.broker._client = self
         if previous and previous is not self:
             previous.close()
-        self.broker.store.mark_online(connect.client_id, did)
         log.info("robot connected from %s", self.addr)
         threading.Thread(target=self.broker._on_robot_ready, name="robot-ready", daemon=True).start()
-        keepalive = max(connect.keepalive, 10)
         while not self._closed:
             try:
                 packet = mqtt.read_packet(self.sock, timeout=keepalive * 2)
@@ -162,6 +239,7 @@ class ClientSession:
                 break
             if packet is None:
                 break
+            self._note_plain("in", packet)
             self._dispatch(*packet)
         with self.broker._client_lock:
             if self.broker._client is self:
@@ -169,11 +247,20 @@ class ClientSession:
                 self.broker.store.mark_offline()
         log.info("robot disconnected")
 
+    def _note_plain(self, direction: str, packet: tuple[int, int, bytes]) -> None:
+        if not self.broker.capture:
+            return
+        packet_type, flags, payload = packet
+        raw = mqtt.packet(packet_type, flags, payload)
+        self.broker.capture.note_raw("mqtt-plain", direction, raw, f"{self.addr[0]}:{self.addr[1]}")
+
     def send(self, data: bytes) -> None:
         with self._send_lock:
             if self._closed:
                 raise RuntimeError("robot connection closed")
             self.sock.sendall(data)
+            if self.broker.capture:
+                self.broker.capture.note_raw("mqtt-plain", "out", data, f"{self.addr[0]}:{self.addr[1]}")
 
     def close(self) -> None:
         self._closed = True
@@ -204,6 +291,8 @@ class ClientSession:
             return
         if packet_type == mqtt.PUBLISH:
             pub = mqtt.parse_publish(flags, payload)
+            if self.broker.capture:
+                self.broker.capture.note_mqtt("in", pub.topic, pub.payload, self.tls)
             if pub.qos == 1 and pub.packet_id is not None:
                 self.send(mqtt.puback(pub.packet_id))
                 self.broker.protocol.handle_publish(pub.topic, pub.payload)
@@ -218,6 +307,8 @@ class ClientSession:
             pub = self._qos2.pop(packet_id, None)
             self.send(mqtt.pubcomp(packet_id))
             if pub:
+                if self.broker.capture:
+                    self.broker.capture.note_mqtt("in", pub.topic, pub.payload, self.tls)
                 self.broker.protocol.handle_publish(pub.topic, pub.payload)
             return
         if packet_type in {mqtt.PUBACK, mqtt.PUBREC, mqtt.PUBCOMP}:

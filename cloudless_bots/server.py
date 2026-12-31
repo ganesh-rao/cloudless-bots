@@ -14,9 +14,11 @@ from pathlib import Path
 
 from .api import ApiServer
 from .broker import MqttBroker
+from .capture import CaptureStore
 from .dns import DnsServer
 from .history import HistoryStore
 from .maps import MapStore
+from .proxy import EXTRA_PROXY_PORTS, CloudProxy, local_control
 from .setup import SetupServer
 from .state import StateStore
 from .uploads import UploadServer
@@ -74,6 +76,15 @@ def main(argv: list[str] | None = None) -> int:
     store = StateStore()
     maps = MapStore(Path(config["data_dir"]) / "maps")
     history = HistoryStore(Path(config["data_dir"]) / "history.json")
+    capture = CaptureStore(Path(config["data_dir"]) / "captures")
+    capture.start(
+        {
+            int(config["mqtt_port"]),
+            int(config["upload_port"]),
+            int(config.get("dns_port") or 53),
+            *(int(port) for port in (config.get("proxy_ports") or EXTRA_PROXY_PORTS)),
+        }
+    )
     broker = MqttBroker(
         host=config["bind"],
         port=int(config["mqtt_port"]),
@@ -83,9 +94,31 @@ def main(argv: list[str] | None = None) -> int:
         maps=maps,
         advertise_host=config["advertise_host"],
         upload_port=int(config["upload_port"]),
+        capture=capture,
+        proxy_host=config.get("proxy_host"),
+        proxy_port=int(config["proxy_port"]) if config.get("proxy_port") else None,
+        upstream_dns=str(config.get("upstream_dns") or "1.1.1.1"),
+    )
+    extra_ports = {
+        int(port)
+        for port in (config.get("proxy_ports") or EXTRA_PROXY_PORTS)
+        if int(port) not in {int(config["mqtt_port"]), int(config["upload_port"])}
+    }
+    proxy = CloudProxy(
+        bind=config["bind"],
+        ports=extra_ports,
+        upstream_dns=str(config.get("upstream_dns") or "1.1.1.1"),
+        proxy_host=config.get("proxy_host"),
+        proxy_port=int(config["proxy_port"]) if config.get("proxy_port") else None,
+        capture=capture,
     )
     api = ApiServer(config["api_host"], int(config["api_port"]), store, broker.protocol, maps, history)
-    uploads = UploadServer(config.get("upload_host") or "0.0.0.0", int(config["upload_port"]), maps)
+    uploads = UploadServer(
+        config.get("upload_host") or "0.0.0.0",
+        int(config["upload_port"]),
+        maps,
+        capture=capture,
+    )
     setup = None
     if config.get("setup_enabled", True):
         setup = SetupServer(
@@ -94,6 +127,7 @@ def main(argv: list[str] | None = None) -> int:
             config,
             store,
             maps,
+            capture,
         )
     dns = None
     if config.get("dns_enabled"):
@@ -102,9 +136,12 @@ def main(argv: list[str] | None = None) -> int:
             port=int(config["dns_port"]),
             advertise_ip=config["advertise_host"],
             upstream=config["upstream_dns"],
+            capture=capture,
+            steer_local=lambda: broker.listening,
         )
 
     broker.start()
+    proxy.start()
     api.start()
     uploads.start()
     if setup:
@@ -136,7 +173,7 @@ def main(argv: list[str] | None = None) -> int:
     last_full = 0.0
     while not stop:
         now = time.time()
-        if store.snapshot().get("online") and now - last_refresh >= refresh_every:
+        if local_control(store) and store.snapshot().get("online") and now - last_refresh >= refresh_every:
             try:
                 full = now - last_full >= full_every
                 broker.protocol.refresh(full=full)
@@ -158,6 +195,8 @@ def main(argv: list[str] | None = None) -> int:
     uploads.stop()
     api.stop()
     broker.stop()
+    proxy.stop()
+    capture.stop()
     return 0
 
 

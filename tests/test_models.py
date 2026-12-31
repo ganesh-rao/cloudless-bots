@@ -83,7 +83,7 @@ class ModelRegistryTests(unittest.TestCase):
         self.assertIsNone(model_from_firmware(None))
         self.assertIsNone(model_from_firmware(""))
         self.assertIsNone(model_from_firmware("4.3.9_1"))
-        self.assertIsNone(model_from_firmware("r2228d,4.3.9_1"))
+        self.assertEqual(model_from_firmware("r2228d,4.3.9_1"), "dreame.vacuum.r2228d")
         self.assertEqual(model_from_firmware("r2469x,4.3.9_1636"), "dreame.vacuum.r2469x")
         self.assertEqual(model_from_firmware("R5020A,4.3.9_1"), "dreame.vacuum.r5020a")
         self.assertEqual(model_from_firmware("dreame.vacuum.r2469a,4.3.9_1"), "dreame.vacuum.r2469a")
